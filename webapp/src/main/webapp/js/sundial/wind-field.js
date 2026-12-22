@@ -8,7 +8,7 @@ export class WindField {
   particles = null;
   speed = 0;
 
-  /** @param strength 1 no Histórico; menor nos Ajustes, onde o vento é só fundo */
+  /** @param strength 1 no Agora e no Histórico; menor nos Ajustes, onde o vento é só fundo */
   draw(g, w, h, t, speed, x, y, blue, strength) {
     const ratio = g.getTransform().a || 1, width = Math.round(w * ratio), height = Math.round(h * ratio);
     if (!this.canvas || this.canvas.width !== width || this.canvas.height !== height) {

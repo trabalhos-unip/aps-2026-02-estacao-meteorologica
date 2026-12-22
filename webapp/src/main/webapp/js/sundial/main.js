@@ -74,8 +74,8 @@ function render() {
   view.tab(tab);
   view.theme(isDark(item));
   view.show({
-    data: ready && !settings, now: ready && now, history, settings, windNote: ready && now && measure === "wind",
-    away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), credit: ready && now,
+    data: ready && !settings, now: ready && now, history, settings,
+    away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), credit: ready && now && measure !== "wind",
     empty: !ready && !settings, canRetry: state.status !== "loading",
   });
   view.front.hidden = !ready && !settings;

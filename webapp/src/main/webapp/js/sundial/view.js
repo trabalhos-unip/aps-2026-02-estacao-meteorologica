@@ -35,7 +35,6 @@ const TEMPLATE = `
   </div>
 
   <div class="measures" data-chips="measure" data-show="data" role="group" aria-label="Medida"></div>
-  <p class="wind-note muted" data-show="windNote">Cores dos avisos do INMET. O azul é escolha nossa.</p>
 
   <section class="side" data-show="now">
     <h1 data-text="phrase"></h1>

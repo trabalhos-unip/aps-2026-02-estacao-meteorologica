@@ -1,6 +1,6 @@
 // Relógio de 24 horas (meia-noite no topo) e régua de rolagem.
 import { formatNumber, isNight, MEASURES } from "./weather.js";
-import { TAU, YELLOW, dropPath, flag, font, heatColor } from "./paint.js";
+import { TAU, YELLOW, dropPath, font, heatColor } from "./paint.js";
 
 const RULER_STEP = 82;
 const angleOf = hour => -Math.PI / 2 + hour * TAU / 24;
@@ -37,7 +37,7 @@ export class Dial {
     const { cx, cy, inner, outer } = geometry, width = outer - inner, still = !t;
     const values = hours.map(hour => hour[MEASURES[measure].field] ?? null), known = values.filter(value => value !== null);
     const low = measure === "temperature" ? Math.min(...known) : 0;
-    const high = measure === "temperature" ? Math.max(...known) : measure === "wind" ? Math.max(...known, 8) : 100;
+    const high = measure === "temperature" ? Math.max(...known) : 100;
     // os comprimentos mudam com suavidade ao trocar de dia, cidade ou medida
     const goal = values.map(value => value === null ? 0 : measure === "temperature" ? .42 + .58 * (value - low) / (high - low || 1) : Math.max(.02, value / high));
     this.lengths ??= goal.map(() => .02);
@@ -55,6 +55,12 @@ export class Dial {
     g.globalAlpha = 1;
     this.#hourMarks(g, cx, cy, outer, colors);
 
+    this.follow(pointer, selected, t);
+  }
+
+  /** Leva o sol ou a lua até a hora escolhida; a luz da mesa acompanha mesmo sem o anel na tela. */
+  follow(pointer, selected, t) {
+    const still = !t;
     // o sol e a lua andam pelo caminho mais curto até a hora escolhida
     const target = angleOf(pointer);
     if (this.angle === undefined || still) this.angle = target;
@@ -141,21 +147,6 @@ export class Dial {
       };
       g.save(); sector(i, inner, outer); g.clip(); g.globalAlpha = .6 * dim; drops(`rgb(${colors.blue})`); g.restore();
       g.save(); sector(i, inner, inner + width * fill); g.clip(); g.globalAlpha = .9 * dim; drops(on ? "#10223f" : "#fff"); g.restore();
-    });
-  }
-
-  // uma bandeira por hora, fincada no anel
-  _wind({ g, cx, cy, inner, width, values, selected, past, t, colors }) {
-    values.forEach((value, i) => {
-      if (value === null) return;
-      const on = i === selected, top = -inner - 28 - (width - 26) * this.lengths[i];
-      g.save();
-      g.translate(cx, cy); g.rotate(angleOf(i + .5) + Math.PI / 2);
-      g.globalAlpha = past(i) ? .4 : 1;
-      g.strokeStyle = on ? colors.ink : colors.muted; g.lineWidth = on ? 3.5 : 2; g.lineCap = "round";
-      g.beginPath(); g.moveTo(-14, -inner); g.lineTo(-14, top); g.stroke();
-      flag(g, -14, top, on ? 46 : 36, on ? 24 : 18, value, t, i, colors.blue);
-      g.restore();
     });
   }
 

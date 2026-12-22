@@ -73,7 +73,6 @@ button:disabled { opacity: .4; cursor: default; }
 .measures .muted { display: block; font-size: 14px; }
 .measures b { font-size: 19px; font-weight: 600; }
 .measures img { margin: -10px -8px -10px -6px; }
-.wind-note { position: absolute; right: 12px; top: calc(60% + 94px); width: 210px; font-size: 13px; line-height: 1.35; pointer-events: none; }
 
 /* texto à esquerda */
 .side { position: absolute; left: 48px; top: 140px; width: 250px; pointer-events: none; animation: enter .7s ease-out; }

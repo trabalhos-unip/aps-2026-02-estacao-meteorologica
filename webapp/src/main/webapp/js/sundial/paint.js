@@ -63,45 +63,7 @@ export function dropPath(g, x, y, length, half) {
   g.quadraticCurveTo(x - half * 1.2, y - 2, x, y - length);
 }
 
-/** Bandeira presa em (x, y). Com pouco vento o pano cai; com muito vento estica e bate mais rápido. */
-export function flag(g, x, y, length, height, speed, t, phase, blue) {
-  const tight = Math.min(1, .3 + speed / 45), droop = (1 - tight) * 1.25;
-  const swing = (1.5 + Math.min(5, speed * .07)) * length / 40, rate = 1.6 + Math.min(13, speed * .13);
-  const top = [], bottom = [];
-  for (let k = 0; k <= 12; k++) {
-    const u = k / 12, wave = Math.sin(u * (4 + speed * .02) - t * rate + phase * 1.3) * swing * u;
-    const px = x + u * length * Math.cos(droop) * (.72 + .28 * tight), py = y + u * length * Math.sin(droop) + wave;
-    top.push([px, py]);
-    bottom.push([px, py + height * (1 - u * .28)]);
-  }
-  g.beginPath(); g.moveTo(x, y);
-  top.forEach(point => g.lineTo(...point));
-  bottom.reverse().forEach(point => g.lineTo(...point));
-  g.closePath();
-  g.fillStyle = windColor(speed, blue); g.fill();
-  // dobras do pano
-  g.save(); g.clip();
-  const folds = g.createLinearGradient(x, 0, x + length, 0), shift = (t * rate * .12 + phase * .2) % 1;
-  for (let k = 0; k <= 4; k++) folds.addColorStop(k / 4, `rgba(255,255,255,${.16 + .14 * Math.sin((k / 4 - shift) * TAU)})`);
-  g.fillStyle = folds; g.fillRect(x - 4, y - length, length * 1.4, length * 2.4);
-  g.restore();
-}
-
-/** Legenda em coluna, com bandeiras: aba Agora. */
-export function flagLegend(g, x, y, t, colors) {
-  g.textBaseline = "middle"; g.textAlign = "left";
-  WIND_LEVELS.forEach((level, i) => {
-    const top = y + i * 36;
-    g.strokeStyle = colors.muted; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(x, top - 11); g.lineTo(x, top + 13); g.stroke();
-    flag(g, x, top - 11, 24, 12, level.sample, t, i, colors.blue);
-    g.font = font(600, 13); g.fillStyle = colors.ink; g.fillText(level.label, x + 36, top - 7);
-    g.font = font(400, 13); g.fillStyle = colors.muted; g.fillText(level.note, x + 36, top + 9);
-  });
-  g.textAlign = "center";
-}
-
-/** Legenda em linha, com riscos de ar: vento no Histórico. */
+/** Níveis de vento, com riscos de ar. */
 export function streakLegend(g, w, h, t, colors) {
   const y = h - 128;
   g.textBaseline = "middle"; g.textAlign = "left";
