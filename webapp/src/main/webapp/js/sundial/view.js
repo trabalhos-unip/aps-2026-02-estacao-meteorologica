@@ -1,0 +1,188 @@
+// Textos e botões por cima do desenho. A estrutura nasce uma vez; depois só o conteúdo muda.
+
+const TABS = [
+  ["now", "/", "Agora", "M12 7v5l3.5 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"],
+  ["history", "/historico", "Histórico", "M4 20V11M10 20V5M16 20v-7M22 20H2"],
+  ["settings", "/configuracoes", "Ajustes", "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5"],
+];
+export const routeOf = tab => TABS.find(([id]) => id === tab)[1];
+export const tabOf = path => (TABS.find(([, route]) => route === (path.replace(/\/$/, "") || "/")) || TABS[0])[0];
+
+const chips = (name, label, options = []) => `<div class="chips" data-chips="${name}" role="group" aria-label="${label}">${options.map(([value, text]) =>
+  `<button type="button" data-value="${value}" aria-pressed="false">${text}</button>`).join("")}</div>`;
+
+const field = (label, content) => `<div><p class="muted field-label">${label}</p>${content}</div>`;
+
+const TEMPLATE = `
+  <canvas class="layer back" aria-hidden="true"></canvas>
+  <canvas class="layer front" tabindex="0" role="img" aria-label="Relógio de 24 horas. Passe o mouse, role ou use as setas para trocar a hora"></canvas>
+
+  <header class="top">
+    <strong class="brand">Meteora</strong>
+    <button type="button" class="ghost place" data-action="city" aria-haspopup="dialog" data-text="place">Carregando…</button>
+    <nav class="dock" aria-label="Navegação">
+      <span class="dock-mark" aria-hidden="true"></span>
+      ${TABS.map(([id, route, label, path]) => `<a href="${route}" data-tab="${id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>${label}</a>`).join("")}
+    </nav>
+  </header>
+
+  <div class="center" data-show="data" role="status">
+    <img data-src="icon" alt="" width="84" height="84">
+    <p class="muted" data-text="measure"></p>
+    <p class="value"><span data-text="value"></span><span class="unit" data-text="unit"></span></p>
+    <p class="moment" data-text="moment"></p>
+    <p class="muted detail" data-text="detail"></p>
+  </div>
+
+  <div class="measures" data-chips="measure" data-show="data" role="group" aria-label="Medida"></div>
+  <p class="wind-note muted" data-show="windNote">Cores dos avisos do INMET. O azul é escolha nossa.</p>
+
+  <section class="side" data-show="now">
+    <h1 data-text="phrase"></h1>
+    ${chips("day", "Dia")}
+    <button type="button" class="ghost" data-action="now" data-show="away">Voltar para agora</button>
+  </section>
+
+  <section class="side" data-show="history">
+    <h1 data-text="historyTitle"></h1>
+    <p class="average" data-show="hasHistory">Média de <b data-text="average"></b></p>
+    <p class="muted" data-text="spread"></p>
+    ${chips("range", "Período", [["24h", "24 horas"], ["7d", "7 dias"], ["30d", "30 dias"]])}
+    <button type="button" class="ghost" data-action="table" data-show="hasHistory" aria-haspopup="dialog">Ver registros</button>
+  </section>
+
+  <section class="settings" data-show="settings">
+    <h1>Ajustes</h1>
+    <p class="muted" data-text="coordinates"></p>
+    <div class="settings-grid">
+      ${field("Cidade", `<div class="row"><b class="city" data-text="place"></b><button type="button" class="ghost" data-action="city" aria-haspopup="dialog">Trocar cidade</button></div>`)}
+      ${field("Atualizar a tela a cada", chips("interval", "Atualizar a tela a cada", [["10", "10 s"], ["60", "1 min"], ["300", "5 min"], ["900", "15 min"], ["1800", "30 min"]]))}
+      ${field("Origem dos dados", chips("mode", "Origem dos dados", [["real", "Real (API)"], ["simulado", "Simulado"]]))}
+      ${field("Aparência", chips("theme", "Aparência", [["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]]))}
+    </div>
+    <button type="button" class="primary" data-action="save">Salvar ajustes</button>
+  </section>
+
+  <div class="empty" data-show="empty" role="status">
+    <h2 data-text="emptyTitle"></h2>
+    <p class="muted" data-text="emptyDetail"></p>
+    <button type="button" class="ghost" data-action="retry" data-show="canRetry">Tentar de novo</button>
+  </div>
+
+  <p class="credit muted" data-show="credit">Lua: foto do Pexels, com a fase real de cada data.</p>
+  <p class="toast" role="status" hidden></p>
+
+  <dialog class="panel records" aria-labelledby="records-title">
+    <div class="row spread"><h2 id="records-title">Registros</h2><button type="button" class="ghost" data-close>Fechar</button></div>
+    <table><thead><tr><th scope="col">Quando</th><th scope="col">Temp. °C</th><th scope="col">Umidade %</th><th scope="col">Chuva mm</th><th scope="col">Vento km/h</th></tr></thead><tbody></tbody></table>
+    <div class="row end"><span class="muted" data-text="page"></span><button type="button" class="ghost" data-page="-1">Anterior</button><button type="button" class="ghost" data-page="1">Próxima</button></div>
+  </dialog>
+
+  <dialog class="panel cities" aria-labelledby="cities-title">
+    <div class="row spread"><h2 id="cities-title">Trocar cidade</h2><button type="button" class="ghost" data-close>Fechar</button></div>
+    <input type="search" aria-label="Buscar cidade brasileira" placeholder="Buscar cidade" autocomplete="off">
+    <p class="muted hint" role="status">Digite ao menos 2 letras.</p>
+    <div class="options"></div>
+  </dialog>`;
+
+export class View {
+  constructor(root) {
+    this.root = root;
+    root.innerHTML = TEMPLATE;
+    this.front = root.querySelector(".front");
+    this.back = root.querySelector(".back");
+    this.records = root.querySelector(".records");
+    this.cities = root.querySelector(".cities");
+    this.toastBox = root.querySelector(".toast");
+    root.querySelectorAll("dialog").forEach(dialog => {
+      dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    });
+    this.fit();
+    window.addEventListener("resize", () => this.fit());
+  }
+
+  get dialogOpen() { return this.records.open || this.cities.open; }
+
+  /** Ajusta a tela inteira à janela, para nada ficar fora da vista. */
+  fit() {
+    const scale = Math.min(window.innerHeight / 820, window.innerWidth / 1280);
+    this.root.style.zoom = scale;
+    this.root.style.setProperty("--screen", `${window.innerHeight / scale}px`);
+  }
+
+  text(values) {
+    for (const [name, value] of Object.entries(values)) {
+      this.root.querySelectorAll(`[data-text="${name}"]`).forEach(node => { if (node.textContent !== value) node.textContent = value; });
+    }
+  }
+
+  show(flags) {
+    for (const [name, visible] of Object.entries(flags)) this.root.querySelectorAll(`[data-show="${name}"]`).forEach(node => { node.hidden = !visible; });
+  }
+
+  image(name, source) {
+    const node = this.root.querySelector(`[data-src="${name}"]`);
+    if (node.getAttribute("src") !== source) node.src = source;
+  }
+
+  options(name, list) {
+    const box = this.root.querySelector(`[data-chips="${name}"]`), key = list.join("|");
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.replaceChildren(...list.map((label, index) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.dataset.value = index; button.textContent = label;
+      return button;
+    }));
+  }
+
+  measures(list) {
+    const box = this.root.querySelector('[data-chips="measure"]');
+    if (!box.childElementCount) {
+      box.innerHTML = list.map(item => `<button type="button" data-value="${item.id}"><span><span class="muted">${item.label}</span><b></b></span><img src="${item.icon}" alt="" width="64" height="64"></button>`).join("");
+    }
+    list.forEach((item, index) => { const value = box.children[index].querySelector("b"); if (value.textContent !== item.value) value.textContent = item.value; });
+  }
+
+  choose(name, value) {
+    this.root.querySelectorAll(`[data-chips="${name}"] button`).forEach(button => button.setAttribute("aria-pressed", String(button.dataset.value === String(value))));
+  }
+
+  tab(name) {
+    const index = TABS.findIndex(([id]) => id === name);
+    this.root.dataset.tab = name;
+    this.root.querySelector(".dock-mark").style.transform = `translateX(${index * 132}px)`;
+    this.root.querySelectorAll("[data-tab]").forEach(link => {
+      if (link.dataset.tab === name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+    });
+    document.title = `${TABS[index][2]} · Meteora`;
+  }
+
+  theme(dark) {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0a1226" : "#e9eff8");
+  }
+
+  shadow(x, y) {
+    this.root.style.setProperty("--shadow-x", x);
+    this.root.style.setProperty("--shadow-y", y);
+  }
+
+  toast(message) {
+    clearTimeout(this.toastTimer);
+    this.toastBox.textContent = message; this.toastBox.hidden = false;
+    this.toastTimer = setTimeout(() => { this.toastBox.hidden = true; }, 3200);
+  }
+
+  table(rows, page, pages) {
+    this.records.querySelector("tbody").replaceChildren(...rows.map(cells => {
+      const row = document.createElement("tr");
+      row.append(...cells.map(cell => Object.assign(document.createElement("td"), { textContent: cell })));
+      return row;
+    }));
+    this.text({ page: `${page + 1} de ${pages}` });
+    this.records.querySelector('[data-page="-1"]').disabled = page === 0;
+    this.records.querySelector('[data-page="1"]').disabled = page >= pages - 1;
+  }
+}

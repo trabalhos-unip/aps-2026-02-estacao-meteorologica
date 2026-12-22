@@ -1,0 +1,289 @@
+// Ponto de entrada: guarda o estado, busca os dados e liga os eventos ao desenho e aos textos.
+import { estacaoApi } from "../api.js?v=20261030-7";
+import {
+  MEASURES, buildForecast, buildHistory, forecastDays, formatMeasure, formatNumber, humidityText,
+  iconFor, isNight, phraseFor, stationNow, summarize, windText,
+} from "./weather.js";
+import { loadReal, loadSimulated, loadStation } from "./source.js";
+import { readPreferences, savePreferences } from "./preferences.js";
+import { setupCityDialog } from "./city-dialog.js";
+import { Scene } from "./scene.js";
+import { View, routeOf, tabOf } from "./view.js";
+
+const ICONS = "/img/sundial";
+const ROWS = 8;
+const SCROLL_STEP = 80;
+const CITY_TIMEOUT = 30_000;
+const PERIOD = { "24h": "nas últimas 24 horas", "7d": "nos últimos 7 dias", "30d": "nos últimos 30 dias" };
+const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+const state = {
+  tab: tabOf(location.pathname), measure: "temperature", range: "30d",
+  forecastIndex: null, historyIndex: null, // null = agora / dia mais recente
+  page: 0, saved: readPreferences(), draft: readPreferences(),
+  station: null, data: null, status: "loading",
+};
+
+const view = new View(document.querySelector("#app"));
+let model = null, dirty = true, refreshTimer = 0, loading = null;
+const scene = new Scene(view.front, view.back, {
+  moonUrl: `${ICONS}/moon.webp`, onShadow: (x, y) => view.shadow(x, y), onReady: () => { dirty = true; },
+});
+
+// ---- modelo: tudo que a tela mostra, calculado a partir dos dados e do estado ----
+
+function buildModel() {
+  if (!state.data) return null;
+  const now = stationNow(state.station?.timeZone), { hours, reading } = state.data;
+  const forecast = buildForecast(hours, now, reading), history = buildHistory(hours, now, state.range);
+  return { now, forecast, history, nowIndex: now.clock, minute: now.minute, days: forecastDays(forecast) };
+}
+
+const clamp = (value, last) => Math.max(0, Math.min(last, value));
+const forecastIndex = () => clamp(state.forecastIndex ?? model.nowIndex, model.forecast.length - 1);
+const historyIndex = () => clamp(state.historyIndex ?? model.history.length - 1, model.history.length - 1);
+
+function isDark(selected) {
+  const { theme } = state.draft;
+  // no automático, a tela escurece quando a hora escolhida é da noite
+  return theme === "auto" ? isNight((selected ?? stationNow(state.station?.timeZone)).clock) : theme === "escuro";
+}
+
+function sceneModel() {
+  const selected = state.tab === "history" ? model.history[historyIndex()] : model.forecast[forecastIndex()];
+  return { ...model, tab: state.tab, measure: state.measure, dark: isDark(selected), forecastIndex: forecastIndex(), historyIndex: model.history.length ? historyIndex() : 0 };
+}
+
+// ---- textos ----
+
+function detailText(item, history) {
+  const { measure } = state, value = item[MEASURES[measure].field];
+  if (measure === "rain") return `${formatNumber(item.rainMm)} mm de chuva`;
+  const limits = item.limits?.[measure];
+  if (limits) return `Mín. ${formatMeasure(limits[0], measure)}   Máx. ${formatMeasure(limits[1], measure)}`;
+  if (history) return `Média de ${formatMeasure(summarize(model.history, measure).average, measure)}`;
+  return measure === "temperature" ? `Umidade de ${formatMeasure(item.humidity, "humidity")}` : measure === "humidity" ? humidityText(value) : windText(value);
+}
+
+function render() {
+  dirty = true;
+  const { tab, measure, station } = state, now = tab === "now", history = tab === "history", settings = tab === "settings";
+  model = buildModel();
+  const list = history ? model?.history : model?.forecast, item = list?.length ? list[history ? historyIndex() : forecastIndex()] : null;
+  const hasData = Boolean(model?.forecast.some(hour => hour.temperature !== null) || model?.history.length), ready = Boolean(item) && hasData;
+  view.tab(tab);
+  view.theme(isDark(item));
+  view.show({
+    data: ready && !settings, now: ready && now, history, settings, windNote: ready && now && measure === "wind",
+    away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), credit: ready && now,
+    empty: !ready && !settings, canRetry: state.status !== "loading",
+  });
+  view.front.hidden = !ready && !settings;
+  view.text({
+    place: station ? `${station.city}, ${station.state}` : "Escolher cidade",
+    coordinates: station ? `Estação em ${formatNumber(station.latitude, 2)}, ${formatNumber(station.longitude, 2)}` : "Estação não encontrada",
+    ...emptyText(history),
+  });
+  for (const name of ["interval", "mode", "theme"]) view.choose(name, state.draft[name]);
+  view.choose("range", state.range);
+  const { title, field, unit, digits } = MEASURES[measure];
+  view.text({ historyTitle: `${title} ${PERIOD[state.range]}` });
+  if (!ready) { view.text({ spread: "" }); return; }
+
+  const value = item[field] ?? null, wholeDegrees = measure === "temperature" && !history;
+  view.root.dataset.measure = measure;
+  view.image("icon", `${ICONS}/${measure === "humidity" ? "humidity" : measure === "wind" ? "wind" : iconFor(item)}.svg`);
+  view.text({ measure: title, value: value === null ? "—" : formatNumber(value, wholeDegrees ? 0 : digits), unit: value === null ? "" : unit.trim(), moment: item.title, detail: detailText(item, history) });
+  view.measures(Object.entries(MEASURES).map(([id, entry]) => ({ id, label: entry.label, icon: `${ICONS}/${entry.icon}.svg`, value: formatMeasure(item[entry.field], id) })));
+  view.choose("measure", measure);
+
+  if (now) {
+    view.text({ phrase: phraseFor(item, forecastIndex() < model.nowIndex) });
+    view.options("day", model.days);
+    view.choose("day", Math.floor(forecastIndex() / 24));
+  }
+  if (history) {
+    const { average, min, max } = summarize(model.history, measure);
+    view.text({ average: formatMeasure(average, measure), spread: average === null ? "" : `De ${formatMeasure(min, measure)} a ${formatMeasure(max, measure)}` });
+  }
+}
+
+function emptyText(history) {
+  if (state.status === "loading") return { emptyTitle: "Buscando os dados da estação…", emptyDetail: "" };
+  if (state.status === "error") return { emptyTitle: "Não foi possível carregar os dados", emptyDetail: state.error };
+  return {
+    emptyTitle: history ? "Ainda não há histórico para este período" : "Ainda não há dados desta cidade",
+    emptyDetail: "Os dados aparecem aqui assim que o coletor gravar a primeira consulta.",
+  };
+}
+
+function renderTable() {
+  const rows = [...model.history].reverse(), pages = Math.max(1, Math.ceil(rows.length / ROWS));
+  state.page = clamp(state.page, pages - 1);
+  view.table(rows.slice(state.page * ROWS, (state.page + 1) * ROWS).map(item => [
+    item.clock === undefined ? item.label : item.title, formatNumber(item.temperature), formatNumber(item.humidity, 0), formatNumber(item.rainMm), formatNumber(item.wind),
+  ]), state.page, pages);
+}
+
+// ---- dados ----
+
+async function load() {
+  // uma busca por vez: quem pedir durante a busca recebe a mesma resposta
+  loading ??= (async () => {
+    const { mode } = state.saved;
+    try {
+      const station = await loadStation().catch(error => { if (mode === "real") throw error; return state.station; });
+      const data = mode === "simulado" ? loadSimulated(station) : await loadReal(station);
+      if (mode !== state.saved.mode) return;
+      state.station = station; state.data = data; state.status = "ready";
+    } catch (error) {
+      // mantém na tela os últimos dados bons
+      if (state.data) view.toast("Não foi possível atualizar. Mostrando os últimos dados.");
+      else { state.status = "error"; state.error = error.message; }
+    }
+    render();
+  })().finally(() => { loading = null; });
+  return loading;
+}
+
+async function reload() {
+  await loading;
+  return load();
+}
+
+function scheduleRefresh() {
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => { if (!document.hidden) void load(); }, Number(state.saved.interval) * 1000);
+}
+
+async function changeCity(city, uf) {
+  view.toast(`Buscando os dados de ${city}…`);
+  try {
+    await estacaoApi.selecionar(city, uf);
+  } catch (error) { view.toast(error.message); return; }
+  await loading;
+  Object.assign(state, { forecastIndex: null, historyIndex: null, page: 0, data: null, status: "loading" });
+  render();
+  // o coletor percebe a cidade nova em alguns segundos; insiste até a série chegar
+  const limit = Date.now() + CITY_TIMEOUT;
+  do {
+    await load();
+    if (state.status === "error" || state.data?.hours.size) break;
+    state.status = "loading"; render();
+    await wait(2000);
+  } while (Date.now() < limit);
+  if (state.status === "loading") { state.status = "ready"; render(); }
+  if (state.data?.hours.size) view.toast(`Agora mostrando ${city}.`);
+}
+
+// ---- interação ----
+
+function select(index) {
+  if (!model || index === null) return;
+  const history = state.tab === "history", last = (history ? model.history : model.forecast).length - 1;
+  if (last < 0) return;
+  const next = clamp(index, last);
+  if (next === (history ? historyIndex() : forecastIndex())) return;
+  if (history) state.historyIndex = next === last ? null : next;
+  else state.forecastIndex = next === model.nowIndex ? null : next;
+  render();
+}
+const step = amount => { if (model) select((state.tab === "history" ? historyIndex() : forecastIndex()) + amount); };
+const canScroll = () => state.tab !== "settings" && !view.dialogOpen;
+
+function goTo(tab, push = true) {
+  if (tab === state.tab) return;
+  if (push) history.pushState({}, "", routeOf(tab));
+  if (state.tab === "settings") state.draft = { ...state.saved }; // saiu sem salvar
+  Object.assign(state, { tab, historyIndex: null, page: 0 });
+  render();
+}
+
+const openCities = setupCityDialog(view.cities, changeCity);
+const actions = {
+  city: openCities,
+  now: () => { state.forecastIndex = null; render(); },
+  table: () => { state.page = 0; renderTable(); view.records.showModal(); },
+  retry: () => { state.status = "loading"; render(); void load(); },
+  save: () => {
+    const changedMode = state.saved.mode !== state.draft.mode;
+    if (!savePreferences(state.draft)) { view.toast("Este navegador não permitiu guardar os ajustes."); return; }
+    state.saved = { ...state.draft };
+    scheduleRefresh();
+    if (changedMode) void reload();
+    view.toast("Ajustes salvos");
+  },
+};
+const choices = {
+  measure: value => { state.measure = value; },
+  day: value => { const day = Number(value); state.forecastIndex = day === 0 ? null : day * 24 + forecastIndex() % 24; },
+  range: value => { Object.assign(state, { range: value, historyIndex: null, page: 0 }); },
+  interval: value => { state.draft.interval = value; },
+  mode: value => { state.draft.mode = value; },
+  theme: value => { state.draft.theme = value; },
+};
+
+view.root.addEventListener("click", event => {
+  const target = event.target.closest("button, a");
+  if (!target) return;
+  if (target.dataset.tab) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault(); goTo(target.dataset.tab);
+  } else if (target.dataset.action) actions[target.dataset.action]();
+  else if (target.dataset.page) { state.page += Number(target.dataset.page); renderTable(); }
+  else if (target.dataset.value !== undefined) { choices[target.closest("[data-chips]").dataset.chips](target.dataset.value); render(); }
+});
+
+function point(event, clicked) {
+  if (!model || !canScroll()) return;
+  const box = view.front.getBoundingClientRect(), scale = view.front.clientWidth / box.width;
+  select(scene.pick((event.clientX - box.left) * scale, (event.clientY - box.top) * scale, clicked, sceneModel()));
+}
+view.front.addEventListener("mousemove", event => point(event, false));
+view.front.addEventListener("click", event => point(event, true));
+view.front.addEventListener("keydown", event => {
+  const amount = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, PageUp: -3, PageDown: 3 }[event.key];
+  if (amount && canScroll()) { event.preventDefault(); step(amount); }
+});
+
+let scrolled = 0, touch = null;
+view.root.addEventListener("wheel", event => {
+  if (event.ctrlKey || !canScroll()) return; // Ctrl + rolagem continua sendo o zoom do navegador
+  event.preventDefault();
+  const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+  scrolled += delta * (event.deltaMode === 1 ? 33 : 1);
+  const amount = Math.trunc(scrolled / SCROLL_STEP);
+  if (amount) { scrolled = 0; step(Math.max(-3, Math.min(3, amount))); }
+}, { passive: false });
+view.front.addEventListener("touchstart", event => { touch = [event.touches[0].clientX, event.touches[0].clientY]; }, { passive: true });
+view.front.addEventListener("touchmove", event => {
+  if (!touch || !canScroll() || event.touches.length > 1) return;
+  event.preventDefault();
+  const { clientX, clientY } = event.touches[0], dx = touch[0] - clientX, dy = touch[1] - clientY, delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+  if (Math.abs(delta) > 26) { touch = [clientX, clientY]; step(Math.sign(delta)); }
+}, { passive: false });
+
+window.addEventListener("popstate", () => goTo(tabOf(location.pathname), false));
+window.addEventListener("resize", () => { dirty = true; });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void load(); });
+// o relógio anda sozinho, mesmo quando a atualização dos dados é mais espaçada
+setInterval(() => { if (state.data && !document.hidden) render(); }, 30_000);
+
+// ---- animação ----
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+function frame(time) {
+  requestAnimationFrame(frame);
+  if (!model || view.front.hidden) return;
+  if (reducedMotion.matches) {
+    // sem animação: só redesenha quando algo muda
+    if (dirty) { dirty = false; scene.draw(0, sceneModel()); }
+    return;
+  }
+  scene.draw(time / 1000, sceneModel());
+}
+
+render();
+scheduleRefresh();
+requestAnimationFrame(frame);
+void load();

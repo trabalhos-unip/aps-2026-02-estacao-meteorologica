@@ -1,0 +1,3 @@
+- Ícones `.svg`: Meteocons, de Bas Milius, licença MIT (npm `@meteocons/svg`).
+- `moon.webp`: foto do Pexels, recortada. A fase é desenhada por cima em `js/sundial/light.js`.
+- Fonte Sora (`/fonts`): licença SIL OFL 1.1, texto em `fonts/OFL-sora.txt`.
