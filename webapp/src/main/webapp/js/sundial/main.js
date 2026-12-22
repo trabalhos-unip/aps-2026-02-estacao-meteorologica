@@ -13,6 +13,7 @@ import { View, routeOf, tabOf } from "./view.js";
 const ICONS = "/img/sundial";
 const ROWS = 8;
 const SCROLL_STEP = 80;
+const SWIPE_STEP = 26;
 const CITY_TIMEOUT = 30_000;
 const PERIOD = { "24h": "nas últimas 24 horas", "7d": "nos últimos 7 dias", "30d": "nos últimos 30 dias" };
 const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -71,14 +72,16 @@ function render() {
   model = buildModel();
   const list = history ? model?.history : model?.forecast, item = list?.length ? list[history ? historyIndex() : forecastIndex()] : null;
   const hasData = Boolean(model?.forecast.some(hour => hour.temperature !== null) || model?.history.length), ready = Boolean(item) && hasData;
+  view.root.dataset.measure = measure;
   view.tab(tab);
+  view.place();
   view.theme(isDark(item));
   view.show({
     data: ready && !settings, now: ready && now, history, settings,
     away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), credit: ready && now && measure !== "wind",
     empty: !ready && !settings, canRetry: state.status !== "loading",
   });
-  view.front.hidden = !ready && !settings;
+  view.front.hidden = view.back.hidden = !ready && !settings; // sem dados, fica só a cor de fundo do tema
   view.text({
     place: station ? `${station.city}, ${station.state}` : "Escolher cidade",
     coordinates: station ? `Estação em ${formatNumber(station.latitude, 2)}, ${formatNumber(station.longitude, 2)}` : "Estação não encontrada",
@@ -91,7 +94,6 @@ function render() {
   if (!ready) { view.text({ spread: "" }); return; }
 
   const value = item[field] ?? null, wholeDegrees = measure === "temperature" && !history;
-  view.root.dataset.measure = measure;
   view.image("icon", `${ICONS}/${measure === "humidity" ? "humidity" : measure === "wind" ? "wind" : iconFor(item)}.svg`);
   view.text({ measure: title, value: value === null ? "—" : formatNumber(value, wholeDegrees ? 0 : digits), unit: value === null ? "" : unit.trim(), moment: item.title, detail: detailText(item, history) });
   view.measures(Object.entries(MEASURES).map(([id, entry]) => ({ id, label: entry.label, icon: `${ICONS}/${entry.icon}.svg`, value: formatMeasure(item[entry.field], id) })));
@@ -260,7 +262,8 @@ view.front.addEventListener("touchmove", event => {
   if (!touch || !canScroll() || event.touches.length > 1) return;
   event.preventDefault();
   const { clientX, clientY } = event.touches[0], dx = touch[0] - clientX, dy = touch[1] - clientY, delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
-  if (Math.abs(delta) > 26) { touch = [clientX, clientY]; step(Math.sign(delta)); }
+  const amount = Math.trunc(delta / SWIPE_STEP);
+  if (amount) { touch = [clientX, clientY]; step(amount); }
 }, { passive: false });
 
 window.addEventListener("popstate", () => goTo(tabOf(location.pathname), false));

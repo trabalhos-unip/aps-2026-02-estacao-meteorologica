@@ -6,18 +6,19 @@ import { shortValue } from "./dial.js";
 export class HistoryChart {
   levels = null;
 
-  axis(w, h, count) {
-    const margin = count <= 7 ? 150 : 78, gap = count > 1 ? (w - 2 * margin) / (count - 1) : 0;
-    return { top: h * .56, base: h * .86, gap, x: i => (count > 1 ? margin + i * gap : w / 2) };
+  /** @param place faixa do gráfico na tela (layout.js) */
+  axis(w, place, count) {
+    const margin = place.side(count), gap = count > 1 ? (w - 2 * margin) / (count - 1) : 0;
+    return { top: place.top, base: place.base, gap, x: i => (count > 1 ? margin + i * gap : w / 2) };
   }
 
-  indexAt(w, h, count, x, y) {
-    const axis = this.axis(w, h, count);
-    if (!count || y < axis.top - 50) return null;
+  indexAt(w, place, count, x, y) {
+    const axis = this.axis(w, place, count);
+    if (!count || y < axis.top - 50 || y > place.labels + 30) return null;
     return Math.max(0, Math.min(count - 1, axis.gap ? Math.round((x - axis.x(0)) / axis.gap) : 0));
   }
 
-  draw(g, w, h, { items, index, measure }, t, colors) {
+  draw(g, w, place, { items, index, measure }, t, colors) {
     const { field } = MEASURES[measure], values = items.map(item => item[field] ?? null), known = values.filter(value => value !== null);
     if (!known.length) return;
     const warm = measure === "temperature", limits = items.map(item => item.limits?.[field] ?? null), all = warm ? [...known, ...limits.filter(Boolean).flat()] : known;
@@ -26,17 +27,21 @@ export class HistoryChart {
     if (this.levels?.length !== goal.length) this.levels = goal.map(() => 0);
     this.levels = this.levels.map((level, i) => t ? level + (goal[i] - level) * .13 : goal[i]);
 
-    const axis = this.axis(w, h, items.length), y = level => axis.base - level * (axis.base - axis.top);
-    const width = items.length <= 7 ? 52 : Math.min(22, axis.gap * .56);
+    const axis = this.axis(w, place, items.length), y = level => axis.base - level * (axis.base - axis.top);
+    const width = items.length <= 7 ? place.wide : Math.min(22, axis.gap * .56);
+    const inside = x => Math.max(28, Math.min(w - 28, x)); // o texto da ponta não sai da tela
     g.textAlign = "center"; g.textBaseline = "middle";
     items.forEach((item, i) => {
       const x = axis.x(i), on = i === index;
       g.font = font(600, on ? 16 : 14); g.fillStyle = on ? colors.ink : colors.muted;
-      g.fillText(items.length > 24 && !on ? item.label.split("/")[0] : item.label, x, h - 68);
+      // com pouco espaço, só algumas datas aparecem, longe da escolhida
+      const labeled = on || items.length <= 7 || place.every === 1 || (i % place.every === 0 && Math.abs(i - index) > 2);
+      if (labeled) g.fillText(items.length > 24 && !on ? item.label.split("/")[0] : item.label, inside(x), place.labels);
       if (values[i] === null) return;
       g.fillStyle = on ? YELLOW : `rgb(${colors.blue})`;
       const top = this[`_${measure}`](g, { x, y: y(this.levels[i]), base: axis.base, width, on, t, i, value: values[i], limits: limits[i]?.map(value => y(scale(value))), colors });
-      if (on || items.length <= 7) { g.font = font(600, on ? 19 : 15); g.fillStyle = colors.ink; g.fillText(shortValue(item, measure), x, top - 20); }
+      // com 30 barras estreitas, o valor escolhido já aparece grande acima do gráfico
+      if (items.length <= 7 || (on && place.every === 1)) { g.font = font(600, on ? 19 : 15); g.fillStyle = colors.ink; g.fillText(shortValue(item, measure), inside(x), top - 20); }
     });
   }
 
@@ -62,7 +67,7 @@ export class HistoryChart {
 
   // gota: quanto maior a chance, maior e mais alta
   _rain(g, { x, y, width, value }) {
-    const r = width * (.28 + .42 * Math.sqrt(value / 100)), tip = y - r * 1.7;
+    const r = Math.max(width, 13) * (.28 + .42 * Math.sqrt(value / 100)), tip = y - r * 1.7;
     g.beginPath(); g.moveTo(x, tip);
     g.bezierCurveTo(x + r * .4, y - r * .8, x + r, y - r * .3, x + r, y + r * .2);
     g.arc(x, y + r * .2, r, 0, Math.PI);

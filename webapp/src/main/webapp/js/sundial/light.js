@@ -46,9 +46,10 @@ export class Light {
    * Mesa, luz e sombras. Desenhada depois da frente, porque a sombra é o próprio desenho da frente borrado.
    * @param source {x, y} de onde vem a luz; @param shadow {dx, dy} direção e tamanho da sombra
    * @param clip recorte do que projeta sombra (null = nada projeta)
+   * @param scale alcance da luz: menor no celular
    * @param plain nos Ajustes, um fundo liso cobre a mesa
    */
-  drawTable(b, front, w, h, t, { dark, clock, moonlight, rain, source, shadow, clip, plain }) {
+  drawTable(b, front, w, h, t, { dark, clock, moonlight, rain, source, shadow, clip, plain, scale }) {
     const still = !t, ease = (value, goal, rate) => (value === undefined || still ? goal : value + (goal - value) * rate);
     this.night = ease(this.night, dark ? 1 : 0, .08);
     this.plain = ease(this.plain, plain ? 1 : 0, .14);
@@ -63,10 +64,10 @@ export class Light {
     const [x, y, dx, dy] = this.beam;
     // perto do horizonte a luz é mais laranja; ao meio-dia, quase branca
     const low = Math.pow(1 - sunHeight(clock), 2), sun = 1 - moonlight;
-    halo(b, x, y, 980, `255,${Math.round(212 - 52 * low)},${Math.round(122 - 44 * low)}`, (.95 - .35 * night) * sun * clear, 2.7);
-    halo(b, x, y, 420, "255,240,200", (.8 - .3 * night) * sun * clear, 3);
-    halo(b, x, y, 1050, "118,146,205", .6 * moonlight * clear, 3.4);
-    halo(b, x, y, 430, "186,204,238", .55 * moonlight * clear, 3.2);
+    halo(b, x, y, 980 * scale, `255,${Math.round(212 - 52 * low)},${Math.round(122 - 44 * low)}`, (.95 - .35 * night) * sun * clear, 2.7);
+    halo(b, x, y, 420 * scale, "255,240,200", (.8 - .3 * night) * sun * clear, 3);
+    halo(b, x, y, 1050 * scale, "118,146,205", .6 * moonlight * clear, 3.4);
+    halo(b, x, y, 430 * scale, "186,204,238", .55 * moonlight * clear, 3.2);
     this.#grain ??= grainTile();
     b.fillStyle = b.createPattern(this.#grain, "repeat"); b.fillRect(0, 0, w, h);
 
@@ -111,26 +112,26 @@ export class Light {
   }
 
   /** Sol de dia, lua à noite. Na virada, a lua passa na frente do sol, como num eclipse. */
-  drawMarker(g, t, { x, y, angle, night, clock, date, rain }) {
-    const eased = night * night * (3 - 2 * night), sun = Math.max(0, 1 - eased * 1.25), dim = 1 - .45 * rain;
+  drawMarker(g, t, { x, y, scale, angle, night, clock, date, rain }) {
+    const size = MARKER * scale, eased = night * night * (3 - 2 * night), sun = Math.max(0, 1 - eased * 1.25), dim = 1 - .45 * rain;
     if (sun > .01) {
       const low = Math.pow(Math.min(1, Math.abs(clock + .5 - 12) / 6.5), 3) > .5;
-      halo(g, x, y, MARKER * (4.6 + Math.sin(t * .9) * .12), low ? "255,176,92" : "255,214,120", .85 * sun * dim, 4);
-      const disc = g.createRadialGradient(x, y, 0, x, y, MARKER * .86);
+      halo(g, x, y, size * (4.6 + Math.sin(t * .9) * .12), low ? "255,176,92" : "255,214,120", .85 * sun * dim, 4);
+      const disc = g.createRadialGradient(x, y, 0, x, y, size * .86);
       disc.addColorStop(0, "#fffdf2"); disc.addColorStop(.55, low ? "#ffe3a6" : "#fff0b8"); disc.addColorStop(1, low ? "#ff9d3c" : "#ffc53d");
       g.globalAlpha = Math.min(1, sun * 3); g.fillStyle = disc;
-      g.beginPath(); g.arc(x, y, MARKER * .86, 0, TAU); g.fill(); g.globalAlpha = 1;
+      g.beginPath(); g.arc(x, y, size * .86, 0, TAU); g.fill(); g.globalAlpha = 1;
     }
     if (eased > .01) {
-      const offset = (1 - eased) * MARKER * 2.6, path = angle - Math.PI / 2;
-      halo(g, x, y, MARKER * 5.2, "206,219,244", .85 * eased * dim, 4.2);
-      this.#drawMoon(g, x + Math.cos(path) * offset, y + Math.sin(path) * offset, Math.min(1, eased * 2.2), moonPhase(date, clock));
+      const offset = (1 - eased) * size * 2.6, path = angle - Math.PI / 2;
+      halo(g, x, y, size * 5.2, "206,219,244", .85 * eased * dim, 4.2);
+      this.#drawMoon(g, x + Math.cos(path) * offset, y + Math.sin(path) * offset, size, Math.min(1, eased * 2.2), moonPhase(date, clock));
     }
   }
 
   // foto real com a sombra da fase; vista do hemisfério sul, a crescente acende pela esquerda
-  #drawMoon(g, x, y, alpha, phase) {
-    const R = MARKER, bend = Math.cos(phase * TAU);
+  #drawMoon(g, x, y, R, alpha, phase) {
+    const bend = Math.cos(phase * TAU);
     g.save(); g.globalAlpha = alpha; g.translate(x, y);
     g.fillStyle = "#0b1430"; g.beginPath(); g.arc(0, 0, R * .98, 0, TAU); g.fill();
     if (this.moonReady) g.drawImage(this.moon, -R, -R, R * 2, R * 2);

@@ -2,15 +2,12 @@
 import { formatNumber, isNight, MEASURES } from "./weather.js";
 import { TAU, YELLOW, dropPath, font, heatColor } from "./paint.js";
 
-const RULER_STEP = 82;
 const angleOf = hour => -Math.PI / 2 + hour * TAU / 24;
-
-export const dialGeometry = (w, h) => ({ cx: w / 2, cy: h * .446, inner: 195, outer: 275 });
 
 /** Hora do relógio sob o cursor, ou null fora do anel. */
 export function hourAtPoint(geometry, x, y) {
-  const { cx, cy, inner, outer } = geometry, distance = Math.hypot(x - cx, y - cy);
-  if (distance <= inner - 14 || distance >= outer + 48) return null;
+  const { cx, cy, inner, outer, scale } = geometry, distance = Math.hypot(x - cx, y - cy);
+  if (distance <= inner - 14 * scale || distance >= outer + 48 * scale) return null;
   return Math.floor(((Math.atan2(y - cy, x - cx) + Math.PI * 6.5) % TAU) / TAU * 24) % 24;
 }
 
@@ -28,13 +25,14 @@ export class Dial {
   discNight = undefined;
 
   /**
+   * @param geometry posição e tamanho do anel (layout.js)
    * @param hours as 24 horas do dia escolhido
    * @param selected hora escolhida (0 a 23)
    * @param pointer posição do sol/lua em horas, com fração (19,92 = 19h55)
    * @param pastUntil horas antes desta ficam apagadas (0 quando o dia não é hoje)
    */
   draw(g, geometry, { hours, selected, pointer, pastUntil, measure }, t, colors) {
-    const { cx, cy, inner, outer } = geometry, width = outer - inner, still = !t;
+    const { cx, cy, inner, outer, scale } = geometry, width = outer - inner, still = !t;
     const values = hours.map(hour => hour[MEASURES[measure].field] ?? null), known = values.filter(value => value !== null);
     const low = measure === "temperature" ? Math.min(...known) : 0;
     const high = measure === "temperature" ? Math.max(...known) : 100;
@@ -43,17 +41,17 @@ export class Dial {
     this.lengths ??= goal.map(() => .02);
     this.lengths = this.lengths.map((value, i) => still ? goal[i] : value + (goal[i] - value) * .14);
 
-    this.#disc(g, cx, cy, inner - 8, colors.dark, still);
+    this.#disc(g, cx, cy, inner - 8 * scale, colors.dark, still);
     const sector = (i, from, to, gap = .014) => {
       g.beginPath();
       g.arc(cx, cy, Math.max(from, to), angleOf(i) + gap, angleOf(i + 1) - gap);
       g.arc(cx, cy, from, angleOf(i + 1) - gap, angleOf(i) + gap, true);
       g.closePath();
     };
-    const ring = { g, cx, cy, inner, outer, width, values, hours, selected, sector, t, colors, low, high, past: i => i < pastUntil };
+    const ring = { g, cx, cy, inner, outer, width, scale, values, hours, selected, sector, t, colors, low, high, past: i => i < pastUntil };
     this[`_${measure}`](ring);
     g.globalAlpha = 1;
-    this.#hourMarks(g, cx, cy, outer, colors);
+    this.#hourMarks(g, geometry, colors);
 
     this.follow(pointer, selected, t);
   }
@@ -73,8 +71,9 @@ export class Dial {
   }
 
   /** Centro do sol/lua na borda interna do anel. */
-  marker({ cx, cy, inner }) {
-    return { x: cx + Math.cos(this.angle) * (inner - 8), y: cy + Math.sin(this.angle) * (inner - 8) };
+  marker({ cx, cy, inner, scale }) {
+    const reach = inner - 8 * scale;
+    return { x: cx + Math.cos(this.angle) * reach, y: cy + Math.sin(this.angle) * reach, scale: Math.max(.7, scale) };
   }
 
   #disc(g, cx, cy, r, dark, still) {
@@ -92,25 +91,25 @@ export class Dial {
     g.globalAlpha = 1;
   }
 
-  _temperature({ g, inner, width, values, selected, sector, past, low, high }) {
+  _temperature({ g, inner, width, scale, values, selected, sector, past, low, high }) {
     values.forEach((value, i) => {
       if (value === null) return;
       const on = i === selected;
       g.globalAlpha = on ? 1 : past(i) ? .35 : .88;
-      sector(i, inner, inner + width * this.lengths[i] + (on ? 10 : 0));
+      sector(i, inner, inner + width * this.lengths[i] + (on ? 10 * scale : 0));
       g.fillStyle = heatColor(value, low, high); g.fill();
     });
   }
 
   // reservatório de água: a altura é a porcentagem
-  _humidity({ g, cx, cy, inner, outer, width, selected, sector, t, colors }) {
+  _humidity({ g, cx, cy, inner, outer, width, scale: size, selected, sector, t, colors }) {
     for (let i = 0; i < 24; i++) { sector(i, inner, outer); g.fillStyle = `rgba(${colors.blue},.1)`; g.fill(); }
     for (const [scale, alpha] of [[1, .35], [.86, .75]]) {
       g.beginPath();
       for (let d = 0; d <= 240; d++) {
         const angle = -Math.PI / 2 + d / 240 * TAU, position = (d / 10 - .5 + 24) % 24, i = Math.floor(position);
         const ease = (1 - Math.cos((position - i) * Math.PI)) / 2, level = this.lengths[i] * (1 - ease) + this.lengths[(i + 1) % 24] * ease;
-        const r = inner + width * level * scale + Math.sin(angle * 14 + t * 1.8 * scale) * 2.6;
+        const r = inner + width * level * scale + Math.sin(angle * 14 + t * 1.8 * scale) * 2.6 * size;
         g.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
       }
       g.arc(cx, cy, inner, Math.PI * 1.5, -Math.PI / 2, true);
@@ -150,14 +149,14 @@ export class Dial {
     });
   }
 
-  #hourMarks(g, cx, cy, outer, colors) {
-    g.textAlign = "center"; g.textBaseline = "middle"; g.font = font(600, 15);
+  #hourMarks(g, { cx, cy, outer, scale, labels, font: size }, colors) {
+    g.textAlign = "center"; g.textBaseline = "middle"; g.font = font(600, size);
     for (let i = 0; i < 24; i++) {
-      const x = Math.cos(angleOf(i)), y = Math.sin(angleOf(i)), big = i % 3 === 0, end = outer + (big ? 20 : 17);
+      const x = Math.cos(angleOf(i)), y = Math.sin(angleOf(i)), big = i % 3 === 0, end = outer + (big ? 20 : 17) * scale;
       g.strokeStyle = big ? colors.ink : colors.muted; g.globalAlpha = big ? .8 : .4; g.lineWidth = big ? 2 : 1;
-      g.beginPath(); g.moveTo(cx + x * (outer + 13), cy + y * (outer + 13)); g.lineTo(cx + x * end, cy + y * end); g.stroke();
+      g.beginPath(); g.moveTo(cx + x * (outer + 13 * scale), cy + y * (outer + 13 * scale)); g.lineTo(cx + x * end, cy + y * end); g.stroke();
       g.globalAlpha = 1;
-      if (big) { g.fillStyle = colors.ink; g.fillText(`${String(i).padStart(2, "0")}h`, cx + x * (outer + 38), cy + y * (outer + 33)); }
+      if (big) { g.fillStyle = colors.ink; g.fillText(`${String(i).padStart(2, "0")}h`, cx + x * (outer + labels[0]), cy + y * (outer + labels[1])); }
     }
   }
 }
@@ -166,32 +165,32 @@ export class Ruler {
   position = undefined;
   total = 0;
 
-  draw(g, w, h, { items, index, nowIndex, measure }, t, colors) {
-    const y = h - 62, center = w / 2;
+  draw(g, w, { y, step, font: size }, { items, index, nowIndex, measure }, t, colors) {
+    const center = w / 2;
     if (this.position === undefined || !t || this.total !== items.length) { this.position = index; this.total = items.length; }
     this.position += (index - this.position) * .2;
-    const reach = center / RULER_STEP + 1;
+    const reach = center / step + 1;
     const from = Math.max(0, Math.floor(this.position - reach)), to = Math.min(items.length - 1, Math.ceil(this.position + reach));
     g.textAlign = "center"; g.textBaseline = "middle";
     for (let i = from; i <= to; i++) {
-      const x = center + (i - this.position) * RULER_STEP, near = Math.max(0, 1 - Math.abs(i - this.position)), on = near > .5;
+      const x = center + (i - this.position) * step, near = Math.max(0, 1 - Math.abs(i - this.position)), on = near > .5;
       const fade = Math.max(0, 1 - Math.pow(Math.abs(x - center) / (center * .97), 2));
       g.globalAlpha = fade * (on ? 1 : .8);
-      g.fillStyle = on ? colors.ink : colors.muted; g.font = font(on ? 600 : 400, Math.round(14 + near * 5));
+      g.fillStyle = on ? colors.ink : colors.muted; g.font = font(on ? 600 : 400, Math.round(size + near * 5));
       g.fillText(i === nowIndex ? "Agora" : items[i].label, x, y);
-      g.fillStyle = colors.ink; g.font = font(600, Math.round(14 + near * 3));
+      g.fillStyle = colors.ink; g.font = font(600, Math.round(size + near * 3));
       g.fillText(shortValue(items[i], measure), x, y + 27);
       g.fillStyle = on ? YELLOW : colors.muted;
       g.fillRect(x - (on ? 11 : 1), y - 24, on ? 22 : 2, on ? 4 : 8);
       if (i && items[i].date !== items[i - 1].date && items[i].clock === 0) {
-        g.globalAlpha = fade * .4; g.fillStyle = colors.ink; g.fillRect(x - RULER_STEP / 2, y - 26, 1.5, 66);
+        g.globalAlpha = fade * .4; g.fillStyle = colors.ink; g.fillRect(x - step / 2, y - 26, 1.5, 66);
       }
     }
     g.globalAlpha = 1;
   }
 
   /** Quantos itens andar ao clicar em x, ou null se o clique não foi na régua. */
-  stepAt(w, h, x, y) {
-    return Math.abs(y - (h - 62)) < 42 ? Math.round((x - w / 2) / RULER_STEP) : null;
+  stepAt(w, ruler, x, y) {
+    return ruler.visible && Math.abs(y - ruler.y) < 42 ? Math.round((x - w / 2) / ruler.step) : null;
   }
 }

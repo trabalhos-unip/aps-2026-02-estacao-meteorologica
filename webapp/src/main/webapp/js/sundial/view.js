@@ -1,4 +1,5 @@
 // Textos e botões por cima do desenho. A estrutura nasce uma vez; depois só o conteúdo muda.
+import { isPhone, screenLayout, screenScale } from "./layout.js";
 
 const TABS = [
   ["now", "/", "Agora", "M12 7v5l3.5 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"],
@@ -15,14 +16,14 @@ const field = (label, content) => `<div><p class="muted field-label">${label}</p
 
 const TEMPLATE = `
   <canvas class="layer back" aria-hidden="true"></canvas>
-  <canvas class="layer front" tabindex="0" role="img" aria-label="Relógio de 24 horas. Passe o mouse, role ou use as setas para trocar a hora"></canvas>
+  <canvas class="layer front" tabindex="0" role="img" aria-label="Relógio de 24 horas. Toque, role, deslize ou use as setas para trocar a hora"></canvas>
 
   <header class="top">
     <strong class="brand">Meteora</strong>
     <button type="button" class="ghost place" data-action="city" aria-haspopup="dialog" data-text="place">Carregando…</button>
     <nav class="dock" aria-label="Navegação">
       <span class="dock-mark" aria-hidden="true"></span>
-      ${TABS.map(([id, route, label, path]) => `<a href="${route}" data-tab="${id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>${label}</a>`).join("")}
+      ${TABS.map(([id, route, label, path]) => `<a href="${route}" data-tab="${id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span></a>`).join("")}
     </nav>
   </header>
 
@@ -105,9 +106,20 @@ export class View {
 
   /** Ajusta a tela inteira à janela, para nada ficar fora da vista. */
   fit() {
-    const scale = Math.min(window.innerHeight / 820, window.innerWidth / 1280);
+    const { innerWidth: width, innerHeight: height } = window, scale = screenScale(width, height);
+    this.root.dataset.layout = isPhone(width, height) ? "phone" : "desktop";
     this.root.style.zoom = scale;
-    this.root.style.setProperty("--screen", `${window.innerHeight / scale}px`);
+    this.root.style.setProperty("--screen", `${height / scale}px`);
+    this.place();
+  }
+
+  /** No celular, o valor do centro acompanha o lugar que o relógio, o gráfico ou o vento ocupam. */
+  place() {
+    const { tab, measure } = this.root.dataset;
+    if (this.root.dataset.layout !== "phone" || !tab) return;
+    const { center, dial } = screenLayout(this.root.clientWidth, this.root.clientHeight, { tab, measure });
+    this.root.style.setProperty("--center-y", `${center.y}px`);
+    this.root.style.setProperty("--center-scale", tab === "now" && measure !== "wind" ? Math.min(1.5, dial.inner / 109) : 1);
   }
 
   text(values) {
@@ -145,13 +157,23 @@ export class View {
   }
 
   choose(name, value) {
-    this.root.querySelectorAll(`[data-chips="${name}"] button`).forEach(button => button.setAttribute("aria-pressed", String(button.dataset.value === String(value))));
+    this.root.querySelectorAll(`[data-chips="${name}"] button`).forEach(button => {
+      const chosen = button.dataset.value === String(value);
+      if (chosen && button.getAttribute("aria-pressed") !== "true") this.#reveal(button);
+      button.setAttribute("aria-pressed", String(chosen));
+    });
+  }
+
+  // no celular os dias ficam em uma fileira que rola para o lado
+  #reveal(button) {
+    const row = button.parentElement;
+    if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2, behavior: "smooth" });
   }
 
   tab(name) {
     const index = TABS.findIndex(([id]) => id === name);
     this.root.dataset.tab = name;
-    this.root.querySelector(".dock-mark").style.transform = `translateX(${index * 132}px)`;
+    this.root.style.setProperty("--tab", index);
     this.root.querySelectorAll("[data-tab]").forEach(link => {
       if (link.dataset.tab === name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
     });

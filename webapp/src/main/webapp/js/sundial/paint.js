@@ -64,11 +64,10 @@ export function dropPath(g, x, y, length, half) {
 }
 
 /** Níveis de vento, com riscos de ar. */
-export function streakLegend(g, w, h, t, colors) {
-  const y = h - 128;
+export function streakLegend(g, { x: left, y: top, columns, step, noteX, noteY }, t, colors) {
   g.textBaseline = "middle"; g.textAlign = "left";
   WIND_LEVELS.forEach((level, i) => {
-    const x = 48 + i * 186;
+    const x = left + (i % columns) * step, y = top + Math.floor(i / columns) * 36;
     g.strokeStyle = windColor(level.sample, colors.blue); g.lineWidth = 3; g.lineCap = "round";
     for (let k = -1; k <= 1; k++) {
       g.beginPath();
@@ -78,6 +77,6 @@ export function streakLegend(g, w, h, t, colors) {
     g.font = font(600, 13); g.fillStyle = colors.ink; g.fillText(level.label, x + 36, y - 8);
     g.font = font(400, 13); g.fillStyle = colors.muted; g.fillText(level.note, x + 36, y + 9);
   });
-  g.fillText("Cores dos avisos do INMET. O azul é escolha nossa.", w - 392, y);
+  g.fillText("Cores dos avisos do INMET. O azul é escolha nossa.", noteX, noteY);
   g.textAlign = "center";
 }
