@@ -23,7 +23,7 @@ const PERIOD = { "24h": "nas últimas 24 horas", "7d": "nos últimos 7 dias", "3
 const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 const state = {
-  tab: tabOf(location.pathname), measure: "temperature", range: "30d", activity: "run",
+  tab: tabOf(location.pathname), measure: "temperature", range: "7d", activity: "run",
   forecastIndex: null, historyIndex: null, // null = agora / dia mais recente
   page: 0, saved: readPreferences(), draft: readPreferences(),
   place: readChosenCity(), station: null, data: null, status: "loading",
