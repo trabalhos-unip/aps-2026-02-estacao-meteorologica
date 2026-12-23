@@ -9,6 +9,7 @@ import { readPreferences, savePreferences } from "./preferences.js";
 import { setupCityDialog } from "./city-dialog.js";
 import { Scene } from "./scene.js";
 import { View, routeOf, tabOf } from "./view.js";
+import { ACTIVITIES, bestWindow, describe, gauges, toSample, windowText } from "./activities/rules.js";
 
 const ICONS = "/img/sundial";
 const ROWS = 8;
@@ -19,7 +20,7 @@ const PERIOD = { "24h": "nas últimas 24 horas", "7d": "nos últimos 7 dias", "3
 const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 const state = {
-  tab: tabOf(location.pathname), measure: "temperature", range: "30d",
+  tab: tabOf(location.pathname), measure: "temperature", range: "30d", activity: "run",
   forecastIndex: null, historyIndex: null, // null = agora / dia mais recente
   page: 0, saved: readPreferences(), draft: readPreferences(),
   station: null, data: null, status: "loading",
@@ -28,7 +29,7 @@ const state = {
 const view = new View(document.querySelector("#app"));
 let model = null, dirty = true, refreshTimer = 0, loading = null;
 const scene = new Scene(view.front, view.back, {
-  moonUrl: `${ICONS}/moon.webp`, onShadow: (x, y) => view.shadow(x, y), onReady: () => { dirty = true; },
+  moonUrl: `${ICONS}/moon.webp`, sunUrl: `${ICONS}/sun.webp`, rainUrl: "/video/rain.mp4", onShadow: (x, y) => view.shadow(x, y), onReady: () => { dirty = true; },
 });
 
 // ---- modelo: tudo que a tela mostra, calculado a partir dos dados e do estado ----
@@ -52,7 +53,7 @@ function isDark(selected) {
 
 function sceneModel() {
   const selected = state.tab === "history" ? model.history[historyIndex()] : model.forecast[forecastIndex()];
-  return { ...model, tab: state.tab, measure: state.measure, dark: isDark(selected), forecastIndex: forecastIndex(), historyIndex: model.history.length ? historyIndex() : 0 };
+  return { ...model, tab: state.tab, measure: state.measure, activity: state.activity, dark: isDark(selected), forecastIndex: forecastIndex(), historyIndex: model.history.length ? historyIndex() : 0 };
 }
 
 // ---- textos ----
@@ -68,7 +69,7 @@ function detailText(item, history) {
 
 function render() {
   dirty = true;
-  const { tab, measure, station } = state, now = tab === "now", history = tab === "history", settings = tab === "settings";
+  const { tab, measure, station } = state, now = tab === "now", history = tab === "history", settings = tab === "settings", activities = tab === "activities";
   model = buildModel();
   const list = history ? model?.history : model?.forecast, item = list?.length ? list[history ? historyIndex() : forecastIndex()] : null;
   const hasData = Boolean(model?.forecast.some(hour => hour.temperature !== null) || model?.history.length), ready = Boolean(item) && hasData;
@@ -77,13 +78,14 @@ function render() {
   view.place();
   view.theme(isDark(item));
   view.show({
-    data: ready && !settings, now: ready && now, history, settings,
+    data: ready && !settings && !activities, now: ready && now, activities: ready && activities, history, settings,
     away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), credit: ready && now && measure !== "wind",
     empty: !ready && !settings, canRetry: state.status !== "loading",
   });
   view.front.hidden = view.back.hidden = !ready && !settings; // sem dados, fica só a cor de fundo do tema
   view.text({
     place: station ? `${station.city}, ${station.state}` : "Escolher cidade",
+    city: station ? station.city : "Escolher cidade", uf: station ? `, ${station.state}` : "",
     coordinates: station ? `Estação em ${formatNumber(station.latitude, 2)}, ${formatNumber(station.longitude, 2)}` : "Estação não encontrada",
     ...emptyText(history),
   });
@@ -92,6 +94,7 @@ function render() {
   const { title, field, unit, digits } = MEASURES[measure];
   view.text({ historyTitle: `${title} ${PERIOD[state.range]}` });
   if (!ready) { view.text({ spread: "" }); return; }
+  if (activities) { renderActivities(item); return; }
 
   const value = item[field] ?? null, wholeDegrees = measure === "temperature" && !history;
   view.image("icon", `${ICONS}/${measure === "humidity" ? "humidity" : measure === "wind" ? "wind" : iconFor(item)}.svg`);
@@ -108,6 +111,19 @@ function render() {
     const { average, min, max } = summarize(model.history, measure);
     view.text({ average: formatMeasure(average, measure), spread: average === null ? "" : `De ${formatMeasure(min, measure)} a ${formatMeasure(max, measure)}` });
   }
+}
+
+function renderActivities(item) {
+  const index = forecastIndex(), day = Math.floor(index / 24), isNow = index === model.nowIndex, sample = toSample(item);
+  const best = (activity, offset) => bestWindow(activity, model.forecast.slice(offset * 24, offset * 24 + 24).map(toSample), offset ? 0 : model.nowIndex);
+  const { title, detail } = describe(ACTIVITIES.find(({ id }) => id === state.activity), sample, isNow);
+  view.text({
+    activityMoment: isNow ? `Agora, ${item.clock}h` : `${model.days[day]}, ${item.clock}h`, activityTitle: title, activityDetail: detail,
+    activityGauges: gauges(sample).map(({ label, value }) => `${label} ${value}`).join(", "), dayName: model.days[day],
+  });
+  view.activities(ACTIVITIES.map(activity => ({ id: activity.id, label: activity.label, time: windowText(best(activity, day), day === 0 && model.days.length > 1 ? best(activity, 1) : null) })));
+  view.choose("activity", state.activity);
+  view.enable({ previousDay: day > 0, nextDay: day < model.days.length - 1 });
 }
 
 function emptyText(history) {
@@ -205,6 +221,8 @@ const openCities = setupCityDialog(view.cities, changeCity);
 const actions = {
   city: openCities,
   now: () => { state.forecastIndex = null; render(); },
+  previousDay: () => step(-24),
+  nextDay: () => step(24),
   table: () => { state.page = 0; renderTable(); view.records.showModal(); },
   retry: () => { state.status = "loading"; render(); void load(); },
   save: () => {
@@ -218,6 +236,7 @@ const actions = {
 };
 const choices = {
   measure: value => { state.measure = value; },
+  activity: value => { state.activity = value; },
   day: value => { const day = Number(value); state.forecastIndex = day === 0 ? null : day * 24 + forecastIndex() % 24; },
   range: value => { Object.assign(state, { range: value, historyIndex: null, page: 0 }); },
   interval: value => { state.draft.interval = value; },

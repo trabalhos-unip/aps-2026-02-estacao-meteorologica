@@ -1,11 +1,18 @@
 // Textos e botões por cima do desenho. A estrutura nasce uma vez; depois só o conteúdo muda.
-import { isPhone, screenLayout, screenScale } from "./layout.js";
+import { isPhone, isRoomy, screenLayout, screenScale } from "./layout.js";
+import { ICONS } from "./activities/icons.js";
 
 const TABS = [
   ["now", "/", "Agora", "M12 7v5l3.5 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"],
+  ["activities", "/atividades", "Atividades", ICONS.run],
   ["history", "/historico", "Histórico", "M4 20V11M10 20V5M16 20v-7M22 20H2"],
   ["settings", "/configuracoes", "Ajustes", "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5"],
 ];
+const CANVAS_LABEL = {
+  now: "Relógio de 24 horas. Toque, role, deslize ou use as setas para trocar a hora",
+  activities: "Cena da atividade com régua de horas. Toque na régua, role, deslize ou use as setas para trocar a hora",
+  history: "Gráfico do histórico. Toque, role, deslize ou use as setas para trocar o dia ou a hora",
+};
 export const routeOf = tab => TABS.find(([id]) => id === tab)[1];
 export const tabOf = path => (TABS.find(([, route]) => route === (path.replace(/\/$/, "") || "/")) || TABS[0])[0];
 
@@ -14,13 +21,15 @@ const chips = (name, label, options = []) => `<div class="chips" data-chips="${n
 
 const field = (label, content) => `<div><p class="muted field-label">${label}</p>${content}</div>`;
 
+const strokeIcon = (path, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+
 const TEMPLATE = `
   <canvas class="layer back" aria-hidden="true"></canvas>
   <canvas class="layer front" tabindex="0" role="img" aria-label="Relógio de 24 horas. Toque, role, deslize ou use as setas para trocar a hora"></canvas>
 
   <header class="top">
     <strong class="brand">Meteora</strong>
-    <button type="button" class="ghost place" data-action="city" aria-haspopup="dialog" data-text="place">Carregando…</button>
+    <button type="button" class="ghost place" data-action="city" aria-haspopup="dialog"><span data-text="city">Carregando…</span><span data-text="uf"></span></button>
     <nav class="dock" aria-label="Navegação">
       <span class="dock-mark" aria-hidden="true"></span>
       ${TABS.map(([id, route, label, path]) => `<a href="${route}" data-tab="${id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span></a>`).join("")}
@@ -41,6 +50,24 @@ const TEMPLATE = `
     <h1 data-text="phrase"></h1>
     ${chips("day", "Dia")}
     <button type="button" class="ghost" data-action="now" data-show="away">Voltar para agora</button>
+  </section>
+
+  <section class="activity" data-show="activities" hidden>
+    <div class="activity-text" role="status">
+      <p data-text="activityMoment"></p>
+      <h1 data-text="activityTitle"></h1>
+      <p data-text="activityDetail"></p>
+      <p class="sr-only" data-text="activityGauges"></p>
+    </div>
+    <div class="activity-list" data-chips="activity" role="group" aria-label="Atividade e melhor horário"></div>
+    <div class="activity-day">
+      <div class="stepper" role="group" aria-label="Dia">
+        <button type="button" data-action="previousDay" aria-label="Dia anterior">${strokeIcon(ICONS.previous)}</button>
+        <b data-text="dayName" role="status"></b>
+        <button type="button" data-action="nextDay" aria-label="Próximo dia">${strokeIcon(ICONS.next)}</button>
+      </div>
+      <button type="button" class="back-now" data-action="now" data-show="away">Voltar para agora</button>
+    </div>
   </section>
 
   <section class="side" data-show="history">
@@ -108,6 +135,7 @@ export class View {
   fit() {
     const { innerWidth: width, innerHeight: height } = window, scale = screenScale(width, height);
     this.root.dataset.layout = isPhone(width, height) ? "phone" : "desktop";
+    this.root.dataset.roomy = isRoomy(height / scale);
     this.root.style.zoom = scale;
     this.root.style.setProperty("--screen", `${height / scale}px`);
     this.place();
@@ -156,6 +184,18 @@ export class View {
     list.forEach((item, index) => { const value = box.children[index].querySelector("b"); if (value.textContent !== item.value) value.textContent = item.value; });
   }
 
+  activities(list) {
+    const box = this.root.querySelector('[data-chips="activity"]');
+    if (!box.childElementCount) {
+      box.innerHTML = list.map(({ id, label }) => `<button type="button" data-value="${id}">${strokeIcon(ICONS[id], 25)}<span><b>${label}</b><span class="time"></span></span></button>`).join("");
+    }
+    list.forEach(({ time }, index) => { const node = box.children[index].querySelector(".time"); if (node.textContent !== time) node.textContent = time; });
+  }
+
+  enable(flags) {
+    for (const [name, enabled] of Object.entries(flags)) this.root.querySelector(`[data-action="${name}"]`).disabled = !enabled;
+  }
+
   choose(name, value) {
     this.root.querySelectorAll(`[data-chips="${name}"] button`).forEach(button => {
       const chosen = button.dataset.value === String(value);
@@ -173,6 +213,7 @@ export class View {
   tab(name) {
     const index = TABS.findIndex(([id]) => id === name);
     this.root.dataset.tab = name;
+    this.front.setAttribute("aria-label", CANVAS_LABEL[name] || CANVAS_LABEL.now);
     this.root.style.setProperty("--tab", index);
     this.root.querySelectorAll("[data-tab]").forEach(link => {
       if (link.dataset.tab === name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");

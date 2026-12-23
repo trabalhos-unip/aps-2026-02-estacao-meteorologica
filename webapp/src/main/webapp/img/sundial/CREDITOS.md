@@ -1,3 +1,6 @@
 - Ícones `.svg`: Meteocons, de Bas Milius, licença MIT (npm `@meteocons/svg`).
 - `moon.webp`: foto do Pexels, recortada. A fase é desenhada por cima em `js/sundial/light.js`.
 - Fonte Sora (`/fonts`): licença SIL OFL 1.1, texto em `fonts/OFL-sora.txt`.
+- `sun.webp`: foto do Sol da NASA/SDO, recolorida (uso livre com crédito à NASA).
+- `/video/rain.mp4`: chuva real do Mixkit, licença gratuita da plataforma.
+- Ícones das atividades em `js/sundial/activities/icons.js`: Tabler Icons, licença MIT.

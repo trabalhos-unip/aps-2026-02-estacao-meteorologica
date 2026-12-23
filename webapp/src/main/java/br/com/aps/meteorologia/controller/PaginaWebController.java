@@ -17,7 +17,7 @@ public class PaginaWebController {
         return "redirect:/";
     }
 
-    @GetMapping({"/historico", "/configuracoes"})
+    @GetMapping({"/atividades", "/historico", "/configuracoes"})
     public String abrirAplicacao() {
         return "forward:/index.html";
     }

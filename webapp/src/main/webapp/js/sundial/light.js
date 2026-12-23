@@ -129,6 +129,12 @@ export class Light {
     }
   }
 
+  /** Lua solta no céu de uma cena, com a fase real da data. */
+  drawMoon(g, x, y, size, alpha, { date, clock }) {
+    halo(g, x, y, size * 4.4, "206,219,244", .6 * alpha, 4);
+    this.#drawMoon(g, x, y, size, alpha, moonPhase(date, clock));
+  }
+
   // foto real com a sombra da fase; vista do hemisfério sul, a crescente acende pela esquerda
   #drawMoon(g, x, y, R, alpha, phase) {
     const bend = Math.cos(phase * TAU);

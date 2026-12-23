@@ -1,10 +1,12 @@
 // Junta as peças em uma cena: decide o que cada aba desenha e traduz cliques em horas ou dias.
 import { palette, streakLegend } from "./paint.js";
+import { isNight } from "./weather.js";
 import { screenLayout } from "./layout.js";
 import { Dial, Ruler, hourAtPoint } from "./dial.js";
 import { HistoryChart } from "./history-chart.js";
 import { WindField } from "./wind-field.js";
 import { Light, sunHeight } from "./light.js";
+import { ActivityStage } from "./activities/stage.js";
 
 const CALM = 8; // km/h do vento de fundo nos Ajustes
 const rainStrength = chance => (chance >= 25 ? Math.min(1, .35 + (chance - 25) / 60) : 0);
@@ -17,11 +19,12 @@ export class Scene {
   #rain = undefined;
   #skip = false;
 
-  constructor(front, back, { moonUrl, onShadow, onReady }) {
+  constructor(front, back, { moonUrl, sunUrl, rainUrl, onShadow, onReady }) {
     this.front = front;
     this.back = back;
     this.light = new Light(moonUrl, onReady);
     this.light.onShadow = onShadow;
+    this.stage = new ActivityStage({ sunUrl, rainUrl, onReady, drawMoon: (...args) => this.light.drawMoon(...args) });
   }
 
   get size() { return { w: this.front.clientWidth, h: this.front.clientHeight }; }
@@ -30,6 +33,8 @@ export class Scene {
   draw(t, model) {
     const { w, h } = this.size, ratio = Math.min(2, window.devicePixelRatio || 1);
     if (!w || !h) return;
+    if (model.tab !== "activities") this.stage.pause();
+    else if (!this.stage.due(t)) return;
     const width = Math.round(w * ratio), height = Math.round(h * ratio);
     if (this.front.width !== width || this.front.height !== height) { this.front.width = width; this.front.height = height; }
     if (this.back.width !== w || this.back.height !== h) { this.back.width = w; this.back.height = h; }
@@ -65,6 +70,12 @@ export class Scene {
     return { ...this.#fromDial(geometry, hour.clock), moonlight: this.dial.night, clip: { x: geometry.cx, y: geometry.cy, radius: geometry.outer + 11 * geometry.scale } };
   }
 
+  _activities(g, w, h, t, model, colors, layout, hour) {
+    const day = isNight(hour.clock) ? (hour.clock >= 19 ? hour.clock - 19 : hour.clock + 5) / 11 : (hour.clock - 6) / 13;
+    this.stage.draw(g, w, h, t, Math.min(2, window.devicePixelRatio || 1), layout.stage, model, colors);
+    return { source: { x: w * (.1 + day * .8), y: 50 }, shadow: { dx: (.5 - day) * 70, dy: 34 }, moonlight: isNight(hour.clock) ? 1 : 0 };
+  }
+
   _history(g, w, h, t, model, colors, layout) {
     const { history: items, historyIndex: index, measure } = model, { x: middle, y: height } = layout.light;
     if (!items.length) return { source: { x: middle, y: height }, shadow: { dx: 0, dy: 34 } };
@@ -98,6 +109,10 @@ export class Scene {
   /** Índice da hora ou do dia sob o cursor; null quando não há nada ali. */
   pick(x, y, clicked, model) {
     const { w, h } = this.size, layout = screenLayout(w, h, model), history = model.tab === "history";
+    if (model.tab === "activities") {
+      const hours = clicked ? this.stage.stepAt(w, layout.stage.ruler, x, y) : null;
+      return hours === null ? null : model.forecastIndex + hours;
+    }
     if (history && model.measure !== "wind") return this.chart.indexAt(w, layout.chart, model.history.length, x, y);
     if (!history && model.measure !== "wind") {
       const clock = hourAtPoint(layout.dial, x, y);

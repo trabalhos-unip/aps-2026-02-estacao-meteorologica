@@ -1,6 +1,6 @@
 # Meteora: telas e integração
 
-Os wireframes em `../../sources/wireframes/` são referências visuais. A aplicação usa as rotas `/`, `/historico` e `/configuracoes`. Sidebar, cabeçalho, ícones, cartões, tabelas e estilos responsivos são compartilhados.
+Os wireframes em `../../sources/wireframes/` são referências visuais. A aplicação usa as rotas `/`, `/atividades`, `/historico` e `/configuracoes`. Sidebar, cabeçalho, ícones, cartões, tabelas e estilos responsivos são compartilhados.
 
 | Tela | Já funciona com o back-end atual | Depende de integração adicional |
 | --- | --- | --- |
