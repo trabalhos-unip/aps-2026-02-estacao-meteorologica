@@ -83,6 +83,25 @@ public class AlertaDAOHibernate implements IAlertaDAO {
         });
     }
 
+    @Override
+    public boolean pedirTeste(String endpoint, Instant agora) {
+        return OperacaoHibernate.executarTransacao("Erro ao pedir o aviso de teste", sessao -> sessao.createMutationQuery(
+                        "update InscricaoAlerta i set i.testePedidoEm = :agora where i.endpointHash = :hash")
+                .setParameter("agora", agora).setParameter("hash", calcularHash(endpoint)).executeUpdate() > 0);
+    }
+
+    @Override
+    public List<InscricaoAlerta> retirarTestesPendentes(Instant validoDesde) {
+        // atômico: o pedido sai da fila antes do envio, então uma falha no meio não repete o aviso
+        return OperacaoHibernate.executarTransacao("Erro ao buscar os avisos de teste", sessao -> {
+            List<InscricaoAlerta> pendentes = sessao.createQuery(
+                    "from InscricaoAlerta i where i.testePedidoEm is not null order by i.testePedidoEm", InscricaoAlerta.class).getResultList();
+            List<InscricaoAlerta> validos = pendentes.stream().filter(i -> !i.getTestePedidoEm().isBefore(validoDesde)).toList();
+            pendentes.forEach(inscricao -> inscricao.setTestePedidoEm(null));
+            return validos;
+        });
+    }
+
     private static boolean cabeNaCidade(Session sessao, Long estacaoId, int limiteDeCidades) {
         long naCidade = sessao.createQuery("select count(i) from InscricaoAlerta i where i.estacaoId = :estacao", Long.class)
                 .setParameter("estacao", estacaoId).getSingleResult();

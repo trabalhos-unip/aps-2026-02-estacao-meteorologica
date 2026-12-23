@@ -37,13 +37,14 @@ async function send(method, path, content) {
   const response = await fetch(path, { method, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(content) });
   if (response.ok) return;
   const body = await response.json().catch(() => null);
-  throw new Error(body?.erro || "Não foi possível mudar os alertas. Tente de novo.");
+  throw Object.assign(new Error(body?.erro || "Não foi possível mudar os alertas. Tente de novo."), { status: response.status });
 }
 
 export const alertasApi = {
   configuracao: () => request("/configuracao", "/api/v1/alertas"),
   inscrever: inscricao => send("PUT", "/api/v1/alertas/inscricao", inscricao),
   cancelar: endpoint => send("DELETE", "/api/v1/alertas/inscricao", { endpoint }),
+  testar: endpoint => send("POST", "/api/v1/alertas/teste", { endpoint }),
 };
 
 export const estacaoApi = {

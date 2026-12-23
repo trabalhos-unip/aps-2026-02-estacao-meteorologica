@@ -27,6 +27,7 @@ import java.util.List;
 public class AlertaService {
 
     private static final Logger LOG = LoggerFactory.getLogger(AlertaService.class);
+    private static final Duration VALIDADE_DO_TESTE = Duration.ofMinutes(5);
 
     private final FontePrevisaoAlerta fonte;
     private final EnvioAlerta envio;
@@ -56,6 +57,20 @@ public class AlertaService {
             agenda.proxima(alertas.buscarEstacoesComInscricao(), relogio.instant()).ifPresent(this::verificar);
         } catch (RuntimeException erro) {
             LOG.warn("Verificação dos alertas ignorada: {}", erro.getMessage());
+        }
+    }
+
+    /** Avisos de teste pedidos em Ajustes. Vão só para o aparelho que pediu e não contam como alerta enviado. */
+    @Scheduled(fixedDelayString = "${alerta.teste-ms}", initialDelayString = "${alerta.teste-ms}")
+    public void enviarTestes() {
+        if (!envio.disponivel()) return;
+        try {
+            for (InscricaoAlerta inscricao : alertas.retirarTestesPendentes(relogio.instant().minus(VALIDADE_DO_TESTE))) {
+                LOG.info("Aviso de teste para a inscrição {}: {}", inscricao.getId(),
+                        entregar(inscricao, MensagemAlerta.criarTeste(), true) ? "entregue" : "não entregue");
+            }
+        } catch (RuntimeException erro) {
+            LOG.warn("Avisos de teste ignorados: {}", erro.getMessage());
         }
     }
 
@@ -93,7 +108,11 @@ public class AlertaService {
         List<AlertaPrevisto> escolhidos = novos.stream().filter(alerta -> inscricao.getTipos().contains(alerta.tipo())).toList();
         if (escolhidos.isEmpty()) return false;
         boolean urgente = RegrasAlerta.ehImediato(escolhidos.getFirst().tipo());
-        return switch (envio.enviar(inscricao, MensagemAlerta.criar(estacao.getCidade(), escolhidos), urgente)) {
+        return entregar(inscricao, MensagemAlerta.criar(estacao.getCidade(), escolhidos), urgente);
+    }
+
+    private boolean entregar(InscricaoAlerta inscricao, MensagemAlerta mensagem, boolean urgente) {
+        return switch (envio.enviar(inscricao, mensagem, urgente)) {
             case ENTREGUE -> true;
             case VENCIDA -> { alertas.removerInscricao(inscricao.getEndpoint()); yield false; }
             case FALHOU -> false;

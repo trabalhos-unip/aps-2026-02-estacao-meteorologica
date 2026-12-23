@@ -109,6 +109,27 @@ class AlertaDAOHibernateTest {
         assertThat(reservar(sorocaba, TipoAlerta.CHUVA_FORTE, AGORA.plus(prazo).plusSeconds(1), prazo)).isFalse();
     }
 
+    @Test
+    void testePendenteSaiUmaVezSoParaOAparelhoQuePediu() {
+        InscricaoAlerta pediu = inscricao(sorocaba, "a", TipoAlerta.TEMPESTADE);
+        dao.salvarInscricao(pediu, FOLGADO);
+        dao.salvarInscricao(inscricao(sorocaba, "b", TipoAlerta.TEMPESTADE), FOLGADO);
+
+        assertThat(dao.pedirTeste("https://fcm.googleapis.com/fcm/send/desconhecido", AGORA)).isFalse();
+        assertThat(dao.pedirTeste(pediu.getEndpoint(), AGORA)).isTrue();
+        assertThat(dao.retirarTestesPendentes(AGORA)).extracting(InscricaoAlerta::getEndpoint).containsExactly(pediu.getEndpoint());
+        assertThat(dao.retirarTestesPendentes(AGORA)).isEmpty();
+    }
+
+    @Test
+    void testeAntigoEDescartadoSemEnviar() {
+        InscricaoAlerta pediu = inscricao(sorocaba, "a", TipoAlerta.TEMPESTADE);
+        dao.salvarInscricao(pediu, FOLGADO);
+        dao.pedirTeste(pediu.getEndpoint(), AGORA);
+        assertThat(dao.retirarTestesPendentes(AGORA.plusSeconds(1))).isEmpty();
+        assertThat(dao.retirarTestesPendentes(AGORA)).isEmpty();
+    }
+
     private boolean reservar(Estacao estacao, TipoAlerta tipo, Instant quando, Duration prazo) {
         return dao.reservarEnvio(estacao.getId(), tipo, quando, quando.minus(prazo));
     }

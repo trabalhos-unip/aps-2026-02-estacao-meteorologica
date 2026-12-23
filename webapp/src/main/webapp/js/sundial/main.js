@@ -1,5 +1,5 @@
 // Ponto de entrada: guarda o estado, busca os dados e liga os eventos ao desenho e aos textos.
-import { alertasApi, estacaoApi } from "../api.js?v=20261223-9";
+import { alertasApi, estacaoApi } from "../api.js?v=20261223-10";
 import {
   MEASURES, buildForecast, buildHistory, forecastDays, formatMeasure, formatNumber, humidityText,
   iconFor, isNight, phraseFor, stationNow, summarize, windText,
@@ -266,6 +266,7 @@ const actions = {
   city: openCities,
   install: () => void install.start(),
   alertsOn: () => void alerts.turnOn(),
+  alertsTest: () => void alerts.sendTest(),
   alertsOff: () => void alerts.turnOff(),
   now: () => { state.forecastIndex = null; render(); },
   previousDay: () => step(-24),

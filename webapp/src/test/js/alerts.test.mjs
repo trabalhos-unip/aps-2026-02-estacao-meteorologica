@@ -30,7 +30,7 @@ test("lê a chave pública em base64 de URL", () => {
 });
 
 /** Navegador falso com o mínimo que o módulo usa. */
-function browser({ permission = "granted", answer = "granted", failCancel = false } = {}) {
+function browser({ permission = "granted", answer = "granted", failCancel = false, forgotten = false } = {}) {
   const calls = [], messages = [], storage = new Map();
   let subscription = null, place = { city: "Sorocaba", uf: "SP" }, count = 0;
   const pushManager = {
@@ -55,6 +55,10 @@ function browser({ permission = "granted", answer = "granted", failCancel = fals
         configuracao: async () => ({ chavePublica: key }),
         inscrever: async value => { calls.push(["put", value.endpoint, value.cidade, value.tipos.join()]); },
         cancelar: async endpoint => { if (failCancel) throw new Error("sem rede"); calls.push(["delete", endpoint]); },
+        testar: async endpoint => {
+          calls.push(["test", endpoint]);
+          if (forgotten) { forgotten = false; throw Object.assign(new Error("não inscrito"), { status: 404 }); }
+        },
       },
       getPlace: () => place, onChange() {}, notify: text => messages.push(text), showGuide() {},
     });
@@ -113,4 +117,22 @@ test("se o servidor não apagar, os alertas continuam aparecendo como ligados", 
   await alerts.turnOff();
   assert.equal(alerts.status, "on");
   assert.equal(page.messages.at(-1), "sem rede");
+});
+
+test("o aviso de teste vai para este aparelho, sem repetir o cadastro", async () => {
+  const page = browser(), alerts = await page.start();
+  await alerts.sendTest(); // desligado: não faz nada
+  assert.deepEqual(page.calls, []);
+  await alerts.turnOn();
+  await alerts.sendTest();
+  assert.deepEqual(page.calls.map(call => call[0]), ["put", "test"]);
+  assert.match(page.messages.at(-1), /a caminho/);
+});
+
+test("se o servidor esqueceu o aparelho, o teste refaz o cadastro e pede de novo", async () => {
+  const page = browser({ forgotten: true }), alerts = await page.start();
+  await alerts.turnOn();
+  await alerts.sendTest();
+  assert.deepEqual(page.calls.map(call => call[0]), ["put", "test", "put", "test"]);
+  assert.match(page.messages.at(-1), /a caminho/);
 });

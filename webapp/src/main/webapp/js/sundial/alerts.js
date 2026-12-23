@@ -73,6 +73,7 @@ export function setupAlerts({ api, getPlace, onChange, notify, showGuide }) {
     if (saved?.signature !== signature) await api.inscrever({ endpoint, p256dh: keys.p256dh, auth: keys.auth, cidade: place.city, estado: place.uf, tipos: kinds });
     saved = { kinds, signature };
     writeSaved(saved);
+    return endpoint;
   }
 
   async function unregister() {
@@ -120,6 +121,20 @@ export function setupAlerts({ api, getPlace, onChange, notify, showGuide }) {
       if (kinds.length) { await register(kinds); return; }
       await unregister();
       notify("Alertas desligados");
+    }),
+
+    /** Pede um aviso só para este aparelho. Se o servidor não o conhece mais, refaz o cadastro e pede de novo. */
+    sendTest: () => run(async () => {
+      if (!saved) return;
+      const endpoint = await register(saved.kinds);
+      try {
+        await api.testar(endpoint);
+      } catch (error) {
+        if (error.status !== 404) throw error;
+        saved = { ...saved, signature: null };
+        await api.testar(await register(saved.kinds));
+      }
+      notify("Aviso de teste a caminho. Deve chegar em alguns segundos.");
     }),
 
     /** Depois de abrir o site ou trocar de cidade: os alertas acompanham, sem avisar a pessoa. */

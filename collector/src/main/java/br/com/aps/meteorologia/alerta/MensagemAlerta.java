@@ -16,6 +16,10 @@ public record MensagemAlerta(String titulo, String texto, String marca) {
         return new MensagemAlerta(nomear(principal.tipo()) + " em " + cidade, texto, marca);
     }
 
+    static MensagemAlerta criarTeste() {
+        return new MensagemAlerta("Aviso de teste do Meteora", "Deu certo: os alertas do tempo chegam neste aparelho.", "teste");
+    }
+
     private static String nomear(TipoAlerta tipo) {
         return switch (tipo) {
             case TEMPESTADE -> "Previsão de tempestade";

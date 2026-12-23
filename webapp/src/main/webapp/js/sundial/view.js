@@ -97,7 +97,7 @@ const TEMPLATE = `
       ${field("Aparência", chips("theme", "Aparência", [["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]]))}
       <div data-show="alerts" hidden>
         <p class="muted field-label">Alertas do tempo</p>
-        <div data-show="alertsOn">${chips("alertKind", "Tipos de alerta", ALERT_KINDS)}<button type="button" class="ghost" data-action="alertsOff">Desligar alertas</button></div>
+        <div data-show="alertsOn">${chips("alertKind", "Tipos de alerta", ALERT_KINDS)}<button type="button" class="ghost" data-action="alertsTest">Enviar aviso de teste</button> <button type="button" class="ghost" data-action="alertsOff">Desligar alertas</button></div>
         <button type="button" class="ghost" data-action="alertsOn" data-show="alertsOff">Ligar alertas</button>
         <p class="muted" data-show="alertsBlocked">Bloqueados neste aparelho. Libere as notificações do Meteora nos ajustes do navegador.</p>
       </div>

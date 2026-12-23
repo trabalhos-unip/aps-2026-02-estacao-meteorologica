@@ -29,4 +29,13 @@ public interface IAlertaDAO {
      * A reserva é gravada antes do envio: se o coletor cair no meio, é melhor perder um aviso do que repetir todos.
      */
     boolean reservarEnvio(Long estacaoId, TipoAlerta tipo, Instant agora, Instant repetirSeAntesDe);
+
+    /** Deixa um aviso de teste pendente para um aparelho. Devolve false se ele não estiver inscrito. */
+    boolean pedirTeste(String endpoint, Instant agora);
+
+    /**
+     * Tira da fila todos os testes pendentes e devolve os pedidos a partir de {@code validoDesde}.
+     * Os mais antigos são descartados: um teste que chega muito depois do toque só confunde.
+     */
+    List<InscricaoAlerta> retirarTestesPendentes(Instant validoDesde);
 }

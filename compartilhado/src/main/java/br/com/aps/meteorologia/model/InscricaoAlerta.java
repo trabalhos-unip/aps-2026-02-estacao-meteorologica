@@ -48,6 +48,10 @@ public class InscricaoAlerta {
     @Column(name = "atualizada_em", nullable = false)
     private Instant atualizadaEm;
 
+    /** Nulo quando não há aviso de teste pendente. */
+    @Column(name = "teste_pedido_em")
+    private Instant testePedidoEm;
+
     public Long getId() { return id; }
     public Long getEstacaoId() { return estacaoId; }
     public void setEstacaoId(Long estacaoId) { this.estacaoId = estacaoId; }
@@ -65,4 +69,6 @@ public class InscricaoAlerta {
     public void setCriadaEm(Instant criadaEm) { this.criadaEm = criadaEm; }
     public Instant getAtualizadaEm() { return atualizadaEm; }
     public void setAtualizadaEm(Instant atualizadaEm) { this.atualizadaEm = atualizadaEm; }
+    public Instant getTestePedidoEm() { return testePedidoEm; }
+    public void setTestePedidoEm(Instant testePedidoEm) { this.testePedidoEm = testePedidoEm; }
 }

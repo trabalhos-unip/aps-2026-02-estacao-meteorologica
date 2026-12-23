@@ -109,8 +109,23 @@ class AlertaServiceTest {
     }
 
     @Test
+    void avisoDeTesteVaiSoParaQuemPediuENaoContaComoAlerta() {
+        InscricaoAlerta pediu = aparelho("a", TipoAlerta.FRIO_FORTE), vencida = aparelho("vencida", TipoAlerta.TEMPESTADE);
+        when(dao.retirarTestesPendentes(AGORA.minus(Duration.ofMinutes(5)))).thenReturn(List.of(vencida, pediu));
+        when(envio.enviar(eq(vencida), any(), anyBoolean())).thenReturn(EnvioAlerta.Resultado.VENCIDA);
+
+        servico.enviarTestes();
+
+        verify(envio).enviar(eq(pediu), argThat(aviso -> aviso.titulo().equals("Aviso de teste do Meteora")), eq(true));
+        verify(dao).removerInscricao("vencida");
+        verify(dao, never()).reservarEnvio(any(), any(), any(), any());
+        verifyNoInteractions(fonte);
+    }
+
+    @Test
     void semChavesNaoConsultaNada() {
         when(envio.disponivel()).thenReturn(false);
+        servico.enviarTestes();
         servico.verificarPendente();
         verifyNoInteractions(fonte, dao);
     }

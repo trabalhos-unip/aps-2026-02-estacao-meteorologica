@@ -23,6 +23,7 @@ import java.util.Set;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -108,6 +109,18 @@ class AlertaControllerTest {
         mvc.perform(delete("/api/v1/alertas/inscricao").contentType(MediaType.APPLICATION_JSON).content("{\"endpoint\":\"" + ENDPOINT + "\"}"))
                 .andExpect(status().isNoContent());
         verify(dao).removerInscricao(ENDPOINT);
+    }
+
+    @Test
+    void avisoDeTesteSoParaAparelhoInscrito() throws Exception {
+        var pedido = post("/api/v1/alertas/teste").contentType(MediaType.APPLICATION_JSON).content("{\"endpoint\":\"" + ENDPOINT + "\"}");
+        mvc.perform(pedido).andExpect(status().isNotFound()).andExpect(jsonPath("$.erro").isNotEmpty());
+        when(dao.pedirTeste(eq(ENDPOINT), any())).thenReturn(true);
+        mvc.perform(pedido).andExpect(status().isAccepted());
+        mvc.perform(post("/api/v1/alertas/teste").contentType(MediaType.APPLICATION_JSON).content("{\"endpoint\":\"https://exemplo.com/x\"}"))
+                .andExpect(status().isBadRequest());
+        mvc = montar("", 100);
+        mvc.perform(pedido).andExpect(status().isServiceUnavailable());
     }
 
     @Test

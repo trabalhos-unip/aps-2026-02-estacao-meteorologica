@@ -62,7 +62,7 @@ public class InscricaoAlertaService {
     }
 
     public void inscrever(Pedido pedido) {
-        if (obterChavePublica().isEmpty()) throw new AlertasIndisponiveisException("Os alertas não estão disponíveis agora");
+        exigirEnvioDisponivel();
         InscricaoAlerta inscricao = new InscricaoAlerta();
         inscricao.setEndpoint(validarEndpoint(pedido.endpoint()));
         inscricao.setChaveP256dh(validarChave(pedido.p256dh(), BYTES_P256DH));
@@ -79,6 +79,18 @@ public class InscricaoAlertaService {
 
     public void cancelar(String endpoint) {
         alertas.removerInscricao(validarEndpoint(endpoint));
+    }
+
+    /** O coletor envia em alguns segundos, só para este aparelho. */
+    public void pedirTeste(String endpoint) {
+        exigirEnvioDisponivel();
+        if (!alertas.pedirTeste(validarEndpoint(endpoint), relogio.instant().truncatedTo(ChronoUnit.MICROS))) {
+            throw new InscricaoNaoEncontradaException("Os alertas não estão ligados neste aparelho");
+        }
+    }
+
+    private void exigirEnvioDisponivel() {
+        if (obterChavePublica().isEmpty()) throw new AlertasIndisponiveisException("Os alertas não estão disponíveis agora");
     }
 
     private static String validarEndpoint(String endpoint) {

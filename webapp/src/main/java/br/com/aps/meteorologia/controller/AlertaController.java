@@ -2,6 +2,7 @@ package br.com.aps.meteorologia.controller;
 
 import br.com.aps.meteorologia.alerta.AlertasIndisponiveisException;
 import br.com.aps.meteorologia.alerta.InscricaoAlertaService;
+import br.com.aps.meteorologia.alerta.InscricaoNaoEncontradaException;
 import br.com.aps.meteorologia.alerta.LimitePorVisitante;
 import br.com.aps.meteorologia.service.EstacaoNaoEncontradaException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,8 +48,14 @@ public class AlertaController {
     }
 
     @DeleteMapping("/inscricao")
-    public ResponseEntity<Object> cancelar(@RequestBody Cancelamento pedido, HttpServletRequest requisicao) {
+    public ResponseEntity<Object> cancelar(@RequestBody Aparelho pedido, HttpServletRequest requisicao) {
         return limitar(requisicao, () -> { inscricoes.cancelar(pedido.endpoint()); return ResponseEntity.noContent().build(); });
+    }
+
+    /** 202: o pedido foi aceito, e quem envia é o coletor. */
+    @PostMapping("/teste")
+    public ResponseEntity<Object> testar(@RequestBody Aparelho pedido, HttpServletRequest requisicao) {
+        return limitar(requisicao, () -> { inscricoes.pedirTeste(pedido.endpoint()); return ResponseEntity.accepted().build(); });
     }
 
     private ResponseEntity<Object> limitar(HttpServletRequest requisicao, Supplier<ResponseEntity<Object>> acao) {
@@ -69,8 +77,8 @@ public class AlertaController {
         return ResponseEntity.badRequest().body(Map.of("erro", mensagem));
     }
 
-    @ExceptionHandler(EstacaoNaoEncontradaException.class)
-    public ResponseEntity<Map<String, String>> semCidade(EstacaoNaoEncontradaException erro) {
+    @ExceptionHandler({EstacaoNaoEncontradaException.class, InscricaoNaoEncontradaException.class})
+    public ResponseEntity<Map<String, String>> naoEncontrado(RuntimeException erro) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("erro", erro.getMessage()));
     }
 
@@ -82,5 +90,5 @@ public class AlertaController {
     /** @param chavePublica null quando o servidor não envia alertas */
     public record Configuracao(String chavePublica) {}
 
-    public record Cancelamento(String endpoint) {}
+    public record Aparelho(String endpoint) {}
 }
