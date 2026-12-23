@@ -8,6 +8,7 @@ import { loadReal, loadSimulated, loadStation } from "./source.js";
 import { readPreferences, savePreferences } from "./preferences.js";
 import { readChosenCity, saveChosenCity } from "./chosen-city.js";
 import { setupCityDialog } from "./city-dialog.js";
+import { setupInstall } from "./install.js";
 import { Scene } from "./scene.js";
 import { View, routeOf, tabOf } from "./view.js";
 import { ACTIVITIES, bestWindow, describe, gauges, toSample, windowText } from "./activities/rules.js";
@@ -31,6 +32,12 @@ const view = new View(document.querySelector("#app"));
 let model = null, dirty = true, refreshTimer = 0, loading = null, citySwitch = 0;
 const scene = new Scene(view.front, view.back, {
   moonUrl: `${ICONS}/moon.webp`, sunUrl: `${ICONS}/sun.webp`, rainUrl: "/video/rain.mp4", onShadow: (x, y) => view.shadow(x, y), onReady: () => { dirty = true; },
+});
+
+const install = setupInstall({
+  onChange: () => render(),
+  onInstalled: () => view.toast("Meteora instalado"),
+  showGuide: () => view.guide.showModal(),
 });
 
 // ---- modelo: tudo que a tela mostra, calculado a partir dos dados e do estado ----
@@ -79,7 +86,7 @@ function render() {
   view.place();
   view.theme(isDark(item));
   view.show({
-    data: ready && !settings && !activities, now: ready && now, activities: ready && activities, history, settings,
+    data: ready && !settings && !activities, now: ready && now, activities: ready && activities, history, settings, install: install.available,
     away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), credit: ready && now && measure !== "wind",
     empty: !ready && !settings, canRetry: state.status !== "loading",
   });
@@ -241,6 +248,7 @@ function goTo(tab, push = true) {
 const openCities = setupCityDialog(view.cities, changeCity, () => state.station && { city: state.station.city, uf: state.station.state });
 const actions = {
   city: openCities,
+  install: () => void install.start(),
   now: () => { state.forecastIndex = null; render(); },
   previousDay: () => step(-24),
   nextDay: () => step(24),

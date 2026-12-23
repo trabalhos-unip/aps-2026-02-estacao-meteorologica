@@ -7,6 +7,9 @@
   <meta name="description" content="Meteora: painel da estação meteorológica da APS 2026/2.">
   <title>Meteora — Estação Meteorológica</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Meteora">
   <script>
     // Aplica o tema antes de desenhar a página, para não piscar o tema claro.
     try {
@@ -15,10 +18,10 @@
     } catch { document.documentElement.dataset.theme = "light"; }
   </script>
   <link rel="preload" href="/fonts/sora-300.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/sundial.css?v=20261223-6">
+  <link rel="stylesheet" href="/css/sundial.css?v=20261223-8">
 </head>
 <body>
   <main id="app"></main>
-  <script type="module" src="/js/sundial/main.js?v=20261223-7"></script>
+  <script type="module" src="/js/sundial/main.js?v=20261223-8"></script>
 </body>
 </html>

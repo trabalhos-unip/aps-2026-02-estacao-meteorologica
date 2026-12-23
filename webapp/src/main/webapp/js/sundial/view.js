@@ -10,6 +10,7 @@ const TABS = [
   ["settings", "/configuracoes", "Ajustes", "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6"],
 ];
 const SEARCH = "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l4.5 4.5";
+const SHARE = "M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2";
 const PIN = "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5";
 const CANVAS_LABEL = {
   now: "Relógio de 24 horas. Toque, role, deslize ou use as setas para trocar a hora",
@@ -93,6 +94,7 @@ const TEMPLATE = `
       ${field("Atualizar a tela a cada", chips("interval", "Atualizar a tela a cada", [["10", "10 s"], ["60", "1 min"], ["300", "5 min"], ["900", "15 min"], ["1800", "30 min"]]))}
       ${field("Origem dos dados", chips("mode", "Origem dos dados", [["real", "Real (API)"], ["simulado", "Simulado"]]))}
       ${field("Aparência", chips("theme", "Aparência", [["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]]))}
+      <div data-show="install" hidden><p class="muted field-label">Aplicativo</p><button type="button" class="ghost" data-action="install">Instalar Meteora</button></div>
     </div>
     <button type="button" class="primary" data-action="save">Salvar ajustes</button>
   </section>
@@ -112,6 +114,15 @@ const TEMPLATE = `
     <div class="row end"><span class="muted" data-text="page"></span><button type="button" class="ghost" data-page="-1">Anterior</button><button type="button" class="ghost" data-page="1">Próxima</button></div>
   </dialog>
 
+  <dialog class="panel guide" aria-labelledby="guide-title">
+    <div class="row spread"><h2 id="guide-title">Como instalar</h2><button type="button" class="ghost" data-close>Fechar</button></div>
+    <ol>
+      <li>No Safari, toque em Compartilhar ${strokeIcon(SHARE)}<span class="muted">Se o botão não aparecer, abra o menu ao lado do endereço.</span></li>
+      <li>Escolha “Adicionar à Tela de Início”<span class="muted">Se não estiver na lista, toque antes em “Ver Mais”.</span></li>
+      <li>Toque em “Adicionar”<span class="muted">Se houver a opção de abrir como app, deixe ligada.</span></li>
+    </ol>
+  </dialog>
+
   <dialog class="cities" aria-label="Trocar cidade">
     <label class="city-search">${strokeIcon(SEARCH, 18)}<input type="text" role="combobox" aria-label="Buscar cidade brasileira" aria-autocomplete="list" aria-expanded="true" aria-controls="city-options" placeholder="Buscar cidade" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
     <p class="muted hint" role="status"></p>
@@ -125,6 +136,7 @@ export class View {
     this.front = root.querySelector(".front");
     this.back = root.querySelector(".back");
     this.records = root.querySelector(".records");
+    this.guide = root.querySelector(".guide");
     this.cities = root.querySelector(".cities");
     this.toastBox = root.querySelector(".toast");
     root.querySelectorAll("dialog").forEach(dialog => {
@@ -140,7 +152,7 @@ export class View {
     window.addEventListener("resize", () => this.fit());
   }
 
-  get dialogOpen() { return this.records.open || this.cities.open; }
+  get dialogOpen() { return this.records.open || this.cities.open || this.guide.open; }
 
   /** Ajusta a tela inteira à janela, para nada ficar fora da vista. */
   fit() {
