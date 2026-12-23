@@ -116,11 +116,14 @@ function render() {
 function renderActivities(item) {
   const index = forecastIndex(), day = Math.floor(index / 24), isNow = index === model.nowIndex, sample = toSample(item);
   const best = (activity, offset) => bestWindow(activity, model.forecast.slice(offset * 24, offset * 24 + 24).map(toSample), offset ? 0 : model.nowIndex);
+  const readings = gauges(sample), [feels, humidity, rain, wind] = readings;
   const { title, detail } = describe(ACTIVITIES.find(({ id }) => id === state.activity), sample, isNow);
   view.text({
     activityMoment: isNow ? `Agora, ${item.clock}h` : `${model.days[day]}, ${item.clock}h`, activityTitle: title, activityDetail: detail,
-    activityGauges: gauges(sample).map(({ label, value }) => `${label} ${value}`).join(", "), dayName: model.days[day],
+    activityGauges: readings.map(({ label, value }) => `${label} ${value}`).join(", "), dayName: model.days[day],
+    feels: feels.value, humidity: humidity.value, rainChance: rain.value, wind: wind.value,
   });
+  view.show({ rainFact: rain.level >= 1, windFact: wind.level >= 1 }); // no celular, só aparecem quando pesam na decisão
   view.activities(ACTIVITIES.map(activity => ({ id: activity.id, label: activity.label, time: windowText(best(activity, day), day === 0 && model.days.length > 1 ? best(activity, 1) : null) })));
   view.choose("activity", state.activity);
   view.enable({ previousDay: day > 0, nextDay: day < model.days.length - 1 });

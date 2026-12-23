@@ -79,8 +79,13 @@ export class ActivityStage extends Character {
     this.readSky(weather, this.activity);
     const light = this.#light(hour.clock);
     this.#scene(g, layout, weather, level, light, hour, t, w);
-    this.#gauges(g, layout.gauges, gauges(samples[model.forecastIndex]), t);
-    this.#ruler(g, w, layout.ruler, model, samples, colors);
+    if (layout.bleed) {
+      this.#shade(g, w, h);
+      this.#simpleRuler(g, w, layout.ruler, model);
+    } else {
+      this.#gauges(g, layout.gauges, gauges(samples[model.forecastIndex]), t);
+      this.#ruler(g, w, layout.ruler, model, samples, colors);
+    }
     if (this.frame % 60 === 0) this.releaseLayers();
   }
 
@@ -92,14 +97,14 @@ export class ActivityStage extends Character {
   }
 
   #scene(g, layout, weather, level, light, hour, t, w) {
-    const { scene, zoom } = layout, dusk = this.ease("dusk", [5, 6, 17, 18].includes(hour.clock) ? 1 : 0, .07), rain = this.ease("rain", weather.wet ? 1 : 0, .06);
+    const { scene } = layout, zoom = layout.zoom * this.ease("yardZoom", this.activity === LAUNDRY ? layout.yardZoom : 1, .08), dusk = this.ease("dusk", [5, 6, 17, 18].includes(hour.clock) ? 1 : 0, .07), rain = this.ease("rain", weather.wet ? 1 : 0, .06);
     const width = scene.width / zoom, height = scene.height / zoom, top = GROUND + layout.lift / zoom - height, view = [0, top, width, height], radius = scene.radius / zoom;
     const outer = this.pixelScale;
     this.center = (layout.figure - scene.x) / zoom;
     this.reach = Math.max(760, width);
     g.save();
     g.translate(scene.x, scene.y); g.scale(zoom, zoom); g.translate(0, -top);
-    this.dropShadow(g, 40, light.dx * .6, 20, this.chrome > .5 ? "rgba(0,2,12,.55)" : "rgba(24,52,104,.28)");
+    if (!layout.bleed) this.dropShadow(g, 40, light.dx * .6, 20, this.chrome > .5 ? "rgba(0,2,12,.55)" : "rgba(24,52,104,.28)");
     g.fillStyle = this.chrome > .5 ? "#17233f" : "#fff";
     g.beginPath(); g.roundRect(...view, radius); g.fill(); this.clearShadow(g);
     this.pixelScale = outer * zoom;
@@ -172,6 +177,15 @@ export class ActivityStage extends Character {
     g.restore();
   }
 
+  // escurece de leve o alto e o pé da cena, para os textos brancos ficarem legíveis
+  #shade(g, w, h) {
+    for (const [from, to, stops] of [[0, 260, [[0, .34], [1, 0]]], [h - 244, h, [[0, 0], [.42, .62], [1, .86]]]]) {
+      const gradient = g.createLinearGradient(0, from, 0, to);
+      for (const [stop, strength] of stops) gradient.addColorStop(stop, `rgba(9,20,48,${strength})`);
+      g.fillStyle = gradient; g.fillRect(0, from, w, to - from);
+    }
+  }
+
   #gauges(g, { x, y, width, height, column }, items, t) {
     const dark = this.chrome > .5, ink = dark ? "#fff" : "#10223f", muted = dark ? "#c6d2ea" : "#4b5c78", highest = Math.max(...items.map(({ level }) => level));
     g.save();
@@ -212,8 +226,7 @@ export class ActivityStage extends Character {
   }
 
   #ruler(g, w, { y, step, font: size, markFont }, { forecast, forecastIndex: index, nowIndex }, samples, { ink, muted }) {
-    if (this.total !== forecast.length) { this.total = forecast.length; this.eased.ruler = index; }
-    const center = w / 2, position = this.ease("ruler", index, .2), at = i => center + (i - position) * step, reach = center / step + 1;
+    const center = w / 2, position = this.#follow(forecast, index), at = i => center + (i - position) * step, reach = center / step + 1;
     const fade = x => Math.max(0, 1 - Math.pow(Math.abs(x - center) / (center * 1.02), 2)), last = forecast.length - 1;
     // melhor horário de cada dia, preso às horas da régua
     for (let day = Math.max(0, Math.floor((position - reach) / 24)); day <= Math.min(last, position + reach) / 24; day++) {
@@ -243,6 +256,33 @@ export class ActivityStage extends Character {
       if (i && forecast[i].clock === 0) { g.globalAlpha = visible * .4; g.fillStyle = ink; g.fillRect(x - step / 2, y - 24, 1.5, 64); }
     }
     g.globalAlpha = 1;
+  }
+
+  // posição da régua, que desliza até a hora escolhida
+  #follow(forecast, index) {
+    if (this.total !== forecast.length) { this.total = forecast.length; this.eased.ruler = index; }
+    return this.ease("ruler", index, .2);
+  }
+
+  // régua do celular: só as horas, com o melhor horário em um traço por cima
+  #simpleRuler(g, w, { y, step, font: size }, { forecast, forecastIndex: index, nowIndex }) {
+    const center = w / 2, position = this.#follow(forecast, index), at = i => center + (i - position) * step, reach = center / step + 1, last = forecast.length - 1;
+    for (let day = Math.max(0, Math.floor((position - reach) / 24)); day <= Math.min(last, position + reach) / 24; day++) {
+      const best = this.#window(this.activity, day, nowIndex);
+      if (!best) continue;
+      const from = at(day * 24 + best.start), to = at(day * 24 + best.end), left = Math.max(0, from), right = Math.min(w, to), line = y - 34;
+      if (right <= left) continue;
+      g.strokeStyle = this.levelColor(best.level); g.lineWidth = 3; g.lineCap = "round";
+      g.beginPath(); g.moveTo(from, line); g.lineTo(to, line); g.stroke();
+      if (right - left > 120) this.text(g, best.level > 1 ? "Menos ruim" : "Melhor horário", Math.max(76, Math.min(w - 76, (left + right) / 2)), line - 15, "600 13px", "#fff");
+    }
+    for (let i = Math.max(0, Math.floor(position - reach)); i <= Math.min(last, Math.ceil(position + reach)); i++) {
+      const near = Math.max(0, 1 - Math.abs(i - position)), isNow = i === nowIndex;
+      g.globalAlpha = Math.max(0, 1 - Math.pow(Math.abs(at(i) - center) / (center * 1.05), 2)) * (.72 + .28 * near);
+      this.text(g, isNow ? "Agora" : forecast[i].label, at(i), y, `${near > .5 ? 600 : 400} ${Math.round(size + near * (isNow ? 4 : 7))}px`, "#fff");
+    }
+    g.globalAlpha = 1; g.fillStyle = YELLOW;
+    g.beginPath(); g.roundRect(center - 11, y + 18, 22, 4, 2); g.fill();
   }
 
   /** Quantas horas andar ao clicar em x, ou null se o clique não foi na régua. */

@@ -81,11 +81,13 @@ test("no computador, a cena mantém as medidas aprovadas", () => {
   assert.deepEqual([stage.scene.x, stage.scene.y, stage.scene.width, stage.scene.height, stage.ruler.y], [278, 100, 954, 556, 752]);
 });
 
-test("no celular, as medidas ficam dentro da cena e a régua abaixo dela", () => {
+test("no celular, a cena ocupa a tela toda e o personagem cabe entre os textos e a régua", () => {
   for (const [w, h] of [[360, 640], [375, 667], [390, 664], [390, 844], [412, 839], [430, 932], [768, 1024]]) {
-    const scale = screenScale(w, h), { stage } = screenLayout(w / scale, h / scale, { tab: "activities", measure: "temperature" });
-    const floor = stage.scene.y + stage.scene.height;
-    assert.ok(stage.gauges.y + stage.gauges.height < floor - 120, `personagem sem espaço em ${w}x${h}`);
-    assert.ok(stage.ruler.y - 61 > floor + 24, `régua em ${w}x${h}`);
+    const scale = screenScale(w, h), width = w / scale, height = h / scale, { stage } = screenLayout(width, height, { tab: "activities", measure: "temperature" });
+    assert.deepEqual([stage.scene.width, stage.scene.height], [width, height]);
+    const ground = height - stage.lift, head = ground - 345 * stage.zoom;
+    assert.ok(head > 170, `guarda-chuva sobre os textos em ${w}x${h}`);
+    assert.ok(stage.ruler.y - 50 > ground, `régua sobre os pés em ${w}x${h}`);
+    assert.ok(stage.yard >= 0);
   }
 });

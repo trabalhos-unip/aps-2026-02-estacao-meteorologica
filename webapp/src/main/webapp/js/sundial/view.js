@@ -57,13 +57,14 @@ const TEMPLATE = `
       <p data-text="activityMoment"></p>
       <h1 data-text="activityTitle"></h1>
       <p data-text="activityDetail"></p>
+      <p class="facts"><span>Sensação <b data-text="feels"></b></span><span>Umidade <b data-text="humidity"></b></span><span data-show="rainFact">Chuva <b data-text="rainChance"></b></span><span data-show="windFact">Vento <b data-text="wind"></b></span></p>
       <p class="sr-only" data-text="activityGauges"></p>
     </div>
     <div class="activity-list" data-chips="activity" role="group" aria-label="Atividade e melhor horário"></div>
     <div class="activity-day">
       <div class="stepper" role="group" aria-label="Dia">
         <button type="button" data-action="previousDay" aria-label="Dia anterior">${strokeIcon(ICONS.previous)}</button>
-        <b data-text="dayName" role="status"></b>
+        <b role="status"><span class="day-name" data-text="dayName"></span><span class="day-hour" data-text="activityMoment"></span></b>
         <button type="button" data-action="nextDay" aria-label="Próximo dia">${strokeIcon(ICONS.next)}</button>
       </div>
       <button type="button" class="back-now" data-action="now" data-show="away">Voltar para agora</button>
