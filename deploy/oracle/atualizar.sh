@@ -50,6 +50,9 @@ if tem_alteracao '^deploy/oracle/Caddyfile$'; then
   REINICIAR_CADDY=true
 fi
 
+# Sem as chaves o site e o coletor funcionam, só não há alertas: uma falha aqui não impede o deploy.
+bash deploy/oracle/gerar-chaves-alerta.sh || echo "Aviso: alertas do tempo ficam desligados neste deploy."
+
 SERVICOS=()
 if [[ "$ATUALIZAR_WEBAPP" == true ]]; then SERVICOS+=(webapp); fi
 if [[ "$ATUALIZAR_COLETOR" == true ]]; then SERVICOS+=(collector); fi
