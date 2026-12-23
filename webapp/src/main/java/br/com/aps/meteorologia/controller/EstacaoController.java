@@ -1,45 +1,36 @@
 package br.com.aps.meteorologia.controller;
 
-import br.com.aps.meteorologia.dao.IEstacaoDAO;
 import br.com.aps.meteorologia.model.Estacao;
+import br.com.aps.meteorologia.service.EstacaoNaoEncontradaException;
+import br.com.aps.meteorologia.service.EstacoesEmUsoService;
 import br.com.aps.meteorologia.service.GeocodificacaoOpenMeteoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
-/** Seleciona a estação ativa por cidade/UF brasileira e persiste as coordenadas resolvidas. */
+/** Abre a estação da cidade de cada visitante. Quem lembra a escolha é o navegador, não o servidor. */
 @RestController
 @RequestMapping("/api/estacao")
 public class EstacaoController {
-    private final IEstacaoDAO estacoes;
+    private final EstacoesEmUsoService estacoes;
     private final GeocodificacaoOpenMeteoService geocodificacao;
 
-    public EstacaoController(IEstacaoDAO estacoes, GeocodificacaoOpenMeteoService geocodificacao) {
+    public EstacaoController(EstacoesEmUsoService estacoes, GeocodificacaoOpenMeteoService geocodificacao) {
         this.estacoes = estacoes;
         this.geocodificacao = geocodificacao;
     }
 
+    /** Sem cidade, devolve a estação padrão. */
     @GetMapping
-    public Estacao ativa() {
-        return estacoes.buscarAtiva().orElseThrow(() -> new IllegalArgumentException("Nenhuma estação ativa"));
+    public Estacao abrir(@RequestParam(required = false) String cidade, @RequestParam(required = false) String estado) {
+        return estacoes.abrir(cidade, estado);
     }
 
     @PostMapping
     public Estacao selecionar(@RequestBody SolicitarEstacao pedido) {
-        if (pedido == null) throw new IllegalArgumentException("Informe cidade e UF");
-        if (pedido.cidade() == null || pedido.cidade().isBlank()) throw new IllegalArgumentException("Informe a cidade");
-        if (pedido.estado() == null || !pedido.estado().trim().matches("(?i)[a-z]{2}")) {
-            throw new IllegalArgumentException("Informe a sigla do estado, por exemplo SP");
-        }
-        var existente = estacoes.buscarPorCidadeEEstado(pedido.cidade(), pedido.estado());
-        if (existente.isPresent()) {
-            var estacao = existente.get();
-            return estacoes.salvarEAtivar(estacao.getCidade(), estacao.getEstado(),
-                    estacao.getLatitude(), estacao.getLongitude(), estacao.getFusoHorario());
-        }
-        var local = geocodificacao.localizarBrasil(pedido.cidade(), pedido.estado());
-        return estacoes.salvarEAtivar(local.cidade(), local.estado(), local.latitude(), local.longitude(), local.fusoHorario());
+        return estacoes.selecionar(pedido.cidade(), pedido.estado());
     }
 
     @GetMapping("/sugestoes")
@@ -50,8 +41,14 @@ public class EstacaoController {
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(IllegalArgumentException.class)
-    public java.util.Map<String, String> erro(IllegalArgumentException e) {
-        return java.util.Map.of("erro", e.getMessage());
+    public Map<String, String> erro(IllegalArgumentException e) {
+        return Map.of("erro", e.getMessage());
+    }
+
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(EstacaoNaoEncontradaException.class)
+    public Map<String, String> naoEncontrada(EstacaoNaoEncontradaException e) {
+        return Map.of("erro", e.getMessage());
     }
 
     public record SolicitarEstacao(String cidade, String estado) {}

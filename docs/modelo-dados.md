@@ -18,7 +18,7 @@ O banco MySQL do projeto se chama `estacao_meteorologica` e possui cinco tabelas
 
 `estacao` 1 --- N `resumo_horario_meteorologico`
 
-O sistema começa com **Sorocaba/SP**, nas coordenadas `-23.5015, -47.4526`. Pela tela de configurações o usuário informa cidade e UF brasileiras; o webapp resolve a localização na Geocoding API da Open-Meteo e persiste a estação. Só uma estação permanece `ativa` por vez. Leituras e resumos não são compartilhados entre cidades, e o collector lê a estação ativa em cada ciclo.
+O sistema começa com **Sorocaba/SP**, nas coordenadas `-23.5015, -47.4526`. Pela tela de configurações o usuário informa cidade e UF brasileiras; o webapp resolve a localização na Geocoding API da Open-Meteo e persiste a estação. Várias estações podem estar `ativa` ao mesmo tempo, uma para cada cidade em uso por algum visitante. Leituras e resumos não são compartilhados entre cidades, e o collector atualiza todas as ativas.
 
 ## Tabela `estacao`
 
@@ -29,7 +29,7 @@ O sistema começa com **Sorocaba/SP**, nas coordenadas `-23.5015, -47.4526`. Pel
 | `cidade`, `estado`, `pais` | `VARCHAR` | Identificação da localização; `pais` é restrito a `BR`. |
 | `latitude`, `longitude` | `DOUBLE` | Posição configurada para a coleta. |
 | `fuso_horario` | `VARCHAR(50)` | Fuso usado pela estação; padrão `America/Sao_Paulo`. |
-| `ativa` | `BIT(1)` | Indica a única estação usada pelas coletas e consultas atuais. |
+| `ativa` | `BIT(1)` | Indica que a cidade está em uso e deve ser atualizada pelo collector. |
 | `criada_em` | `DATETIME(6)` | Momento do cadastro. |
 
 ## Tabela `leitura_meteorologica`

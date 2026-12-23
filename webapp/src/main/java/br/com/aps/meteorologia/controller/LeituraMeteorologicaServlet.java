@@ -3,6 +3,7 @@ package br.com.aps.meteorologia.controller;
 import br.com.aps.meteorologia.dao.PersistenciaException;
 import br.com.aps.meteorologia.model.ModoOperacao;
 import br.com.aps.meteorologia.service.ConsultaMeteorologicaService;
+import br.com.aps.meteorologia.service.EstacaoNaoEncontradaException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,6 +27,7 @@ import java.util.Map;
  *       — leituras do período (máx. 31 dias e 1000 registros)</li>
  *   <li>{@code GET /api/leituras/total} — quantidade de leituras</li>
  * </ul>
+ * {@code cidade} e {@code estado} (juntos, opcionais) escolhem a cidade; sem eles, vale a estação padrão.
  * O parâmetro {@code modo} é opcional (REAL ou SIMULADO); sem ele, vêm leituras dos dois modos.
  * Erros também são devolvidos em JSON: {@code {"status": 400, "erro": "mensagem", "dataHora": "..."}}.
  */
@@ -50,13 +52,16 @@ public class LeituraMeteorologicaServlet extends HttpServlet {
     protected void doGet(HttpServletRequest requisicao, HttpServletResponse resposta) throws IOException {
         String rota = requisicao.getPathInfo() == null ? "/" : requisicao.getPathInfo();
         try {
+            String cidade = requisicao.getParameter("cidade"), estado = requisicao.getParameter("estado");
             switch (rota) {
                 case "/" -> enviarRespostaJson(resposta, 200,
                         consultaMeteorologicaService.buscarUltimas(
+                                cidade, estado,
                                 obterParametroInteiro(requisicao, "limite", 100),
                                 obterParametroModoOperacao(requisicao)));
                 case "/ultima" -> {
                     var ultima = consultaMeteorologicaService.buscarUltima(
+                            cidade, estado,
                             obterParametroModoOperacao(requisicao));
                     if (ultima.isPresent()) {
                         enviarRespostaJson(resposta, 200, ultima.get());
@@ -66,6 +71,7 @@ public class LeituraMeteorologicaServlet extends HttpServlet {
                 }
                 case "/periodo" -> enviarRespostaJson(resposta, 200,
                         consultaMeteorologicaService.buscarPorPeriodo(
+                                cidade, estado,
                                 obterParametroDataHora(requisicao, "inicio"),
                                 obterParametroDataHora(requisicao, "fim"),
                                 obterParametroModoOperacao(requisicao),
@@ -78,6 +84,8 @@ public class LeituraMeteorologicaServlet extends HttpServlet {
             }
         } catch (IllegalArgumentException e) {
             enviarRespostaErro(resposta, 400, e.getMessage());
+        } catch (EstacaoNaoEncontradaException e) {
+            enviarRespostaErro(resposta, 404, e.getMessage());
         } catch (PersistenciaException e) {
             LOG.error("Falha ao consultar o banco de dados: {}", e.getMessage());
             enviarRespostaErro(resposta, 503, "Banco de dados indisponível no momento");

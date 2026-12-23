@@ -8,30 +8,33 @@ async function request(path, base = API_BASE) {
     cache: "no-store",
   });
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.erro || "Não foi possível consultar os dados meteorológicos.");
+  if (!response.ok) throw Object.assign(new Error(body?.erro || "Não foi possível consultar os dados meteorológicos."), { status: response.status });
   return body;
 }
 
+// Cada visitante informa a própria cidade em todo pedido; sem ela, a API usa a cidade padrão.
+const cityQuery = (place, start = "&") => (place ? `${start}cidade=${encodeURIComponent(place.city)}&estado=${encodeURIComponent(place.uf)}` : "");
+
 export const leiturasApi = {
-  buscarUltima: () => request("/ultima"),
-  buscarUltimas: (limite = 100) => request(`?limite=${encodeURIComponent(limite)}`),
-  buscarPorPeriodo: (inicio, fim) => request(`/periodo?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`),
+  buscarUltima: place => request(`/ultima${cityQuery(place, "?")}`),
+  buscarUltimas: (limite = 100, place = null) => request(`?limite=${encodeURIComponent(limite)}${cityQuery(place)}`),
+  buscarPorPeriodo: (inicio, fim, place) => request(`/periodo?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}${cityQuery(place)}`),
   buscarTotal: () => request("/total"),
-  buscarFonte: () => request("/fonte", "/api"),
+  buscarFonte: place => request(`/fonte${cityQuery(place, "?")}`, "/api"),
 };
 
 export const resumosDiariosApi = {
-  buscarHistorico: (inicio, fim) => request(`/historico?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`, "/api/resumos-diarios"),
-  buscarPrevisoes: (dias = 5) => request(`/previsoes?dias=${encodeURIComponent(dias)}`, "/api/resumos-diarios"),
+  buscarHistorico: (inicio, fim, place) => request(`/historico?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}${cityQuery(place)}`, "/api/resumos-diarios"),
+  buscarPrevisoes: (dias = 5, place = null) => request(`/previsoes?dias=${encodeURIComponent(dias)}${cityQuery(place)}`, "/api/resumos-diarios"),
 };
 
 export const resumosHorariosApi = {
-  buscarHistorico: (inicio, fim) => request(`/historico?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`, "/api/resumos-horarios"),
-  buscarPrevisoes: (inicio, fim) => request(`/previsoes?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`, "/api/resumos-horarios"),
+  buscarHistorico: (inicio, fim, place) => request(`/historico?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}${cityQuery(place)}`, "/api/resumos-horarios"),
+  buscarPrevisoes: (inicio, fim, place) => request(`/previsoes?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}${cityQuery(place)}`, "/api/resumos-horarios"),
 };
 
 export const estacaoApi = {
-  ativa: () => request("/api/estacao", ""),
+  ativa: place => request(`/api/estacao${cityQuery(place, "?")}`, ""),
   sugestoes: (termo, estado = "") => request(
     `/sugestoes?termo=${encodeURIComponent(termo)}&estado=${encodeURIComponent(estado)}`,
     "/api/estacao"

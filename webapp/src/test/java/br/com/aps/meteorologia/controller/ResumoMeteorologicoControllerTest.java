@@ -1,11 +1,12 @@
 package br.com.aps.meteorologia.controller;
 
-import br.com.aps.meteorologia.dao.IEstacaoDAO;
 import br.com.aps.meteorologia.dao.ResumoDiarioMeteorologicoDAO;
 import br.com.aps.meteorologia.dao.ResumoHorarioMeteorologicoDAO;
 import br.com.aps.meteorologia.model.Estacao;
 import br.com.aps.meteorologia.model.ResumoHorarioMeteorologico;
 import br.com.aps.meteorologia.model.TipoResumoDiario;
+import br.com.aps.meteorologia.service.EstacaoNaoEncontradaException;
+import br.com.aps.meteorologia.service.EstacoesEmUsoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -28,7 +29,7 @@ class ResumoMeteorologicoControllerTest {
 
     private final ResumoDiarioMeteorologicoDAO diarios = mock(ResumoDiarioMeteorologicoDAO.class);
     private final ResumoHorarioMeteorologicoDAO horarios = mock(ResumoHorarioMeteorologicoDAO.class);
-    private final IEstacaoDAO estacoes = mock(IEstacaoDAO.class);
+    private final EstacoesEmUsoService estacoes = mock(EstacoesEmUsoService.class);
     private MockMvc mvc;
 
     @BeforeEach
@@ -40,7 +41,7 @@ class ResumoMeteorologicoControllerTest {
     private void comEstacaoAtiva() {
         Estacao estacao = mock(Estacao.class);
         when(estacao.getId()).thenReturn(1L);
-        when(estacoes.buscarAtiva()).thenReturn(Optional.of(estacao));
+        when(estacoes.localizar(null, null)).thenReturn(Optional.of(estacao));
     }
 
     @Test
@@ -78,7 +79,7 @@ class ResumoMeteorologicoControllerTest {
 
     @Test
     void semEstacaoAtivaRetorna400() throws Exception {
-        when(estacoes.buscarAtiva()).thenReturn(Optional.empty());
+        when(estacoes.localizar(null, null)).thenReturn(Optional.empty());
         mvc.perform(get("/api/resumos-diarios/previsoes"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erro").value("Nenhuma estação ativa"));
@@ -100,5 +101,26 @@ class ResumoMeteorologicoControllerTest {
                         .param("inicio", "2026-10-28T00:00:00").param("fim", "2026-10-29T00:00:00"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].probabilidadeChuva").value(50));
+    }
+
+    @Test
+    void cadaPedidoRecebeOsDadosDaPropriaCidade() throws Exception {
+        comEstacaoAtiva();
+        Estacao recife = mock(Estacao.class);
+        when(recife.getId()).thenReturn(2L);
+        when(estacoes.localizar("Recife", "PE")).thenReturn(Optional.of(recife));
+        when(diarios.buscarPrevisoes(eq(1L), any(), anyInt())).thenReturn(List.of());
+        when(diarios.buscarPrevisoes(eq(2L), any(), anyInt())).thenReturn(List.of(new br.com.aps.meteorologia.model.ResumoDiarioMeteorologico()));
+
+        mvc.perform(get("/api/resumos-diarios/previsoes").param("cidade", "Recife").param("estado", "PE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/resumos-diarios/previsoes")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void cidadeSemEstacaoRetorna404() throws Exception {
+        when(estacoes.localizar("Recife", "PE")).thenThrow(new EstacaoNaoEncontradaException("Esta cidade ainda não foi cadastrada"));
+        mvc.perform(get("/api/resumos-diarios/previsoes").param("cidade", "Recife").param("estado", "PE"))
+                .andExpect(status().isNotFound());
     }
 }

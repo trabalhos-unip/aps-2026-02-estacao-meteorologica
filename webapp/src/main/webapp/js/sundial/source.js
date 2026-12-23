@@ -1,5 +1,5 @@
 // De onde vêm os dados: API da estação (real) ou exemplo gerado no navegador (simulado).
-import { estacaoApi, leiturasApi, resumosHorariosApi } from "../api.js?v=20261030-7";
+import { estacaoApi, leiturasApi, resumosHorariosApi } from "../api.js?v=20261223-7";
 import { FORECAST_DAYS, addDays, fromHourlySummary, fromReading, hourKey, isSynced, mergeHours, stationNow } from "./weather.js";
 
 const HISTORY_DAYS = 30;
@@ -10,8 +10,15 @@ async function retry(request) {
   catch { await new Promise(resolve => setTimeout(resolve, 600)); return request(); }
 }
 
-export async function loadStation() {
-  const station = await retry(() => estacaoApi.ativa());
+// cidade guardada no navegador que o banco não conhece (banco recriado, por exemplo) é cadastrada de novo
+const open = place => estacaoApi.ativa(place).catch(error => {
+  if (!place || error.status !== 404) throw error;
+  return estacaoApi.selecionar(place.city, place.uf);
+});
+
+/** @param place { city, uf } deste visitante, ou null para a cidade padrão */
+export async function loadStation(place) {
+  const station = await retry(() => open(place));
   return {
     city: station.cidade, state: station.estado, timeZone: station.fusoHorario,
     latitude: Number(station.latitude), longitude: Number(station.longitude),
@@ -19,15 +26,15 @@ export async function loadStation() {
 }
 
 export async function loadReal(station) {
-  const now = stationNow(station.timeZone);
+  const now = stationNow(station.timeZone), place = { city: station.city, uf: station.state };
   const start = `${addDays(now.date, -HISTORY_DAYS)}T00:00:00`, end = `${addDays(now.date, FORECAST_DAYS - 1)}T23:59:59`;
   // uma consulta por vez: o servidor tem só 5 conexões com o banco, divididas entre todos os visitantes
-  const history = await retry(() => resumosHorariosApi.buscarHistorico(start, end));
-  const forecast = await retry(() => resumosHorariosApi.buscarPrevisoes(start, end));
+  const history = await retry(() => resumosHorariosApi.buscarHistorico(start, end, place));
+  const forecast = await retry(() => resumosHorariosApi.buscarPrevisoes(start, end, place));
   // sem leitura gravada a API responde 404; a previsão continua útil
-  const latest = await leiturasApi.buscarUltima().catch(() => null);
+  const latest = await leiturasApi.buscarUltima(place).catch(() => null);
   // sem a série horária (coletor recém-iniciado), usa as leituras gravadas pela estação
-  const readings = history.length ? [] : await leiturasApi.buscarPorPeriodo(`${addDays(now.date, -1)}T00:00:00`, `${now.date}T23:59:59`).catch(() => []);
+  const readings = history.length ? [] : await leiturasApi.buscarPorPeriodo(`${addDays(now.date, -1)}T00:00:00`, `${now.date}T23:59:59`, place).catch(() => []);
   return {
     hours: mergeHours(readings.map(fromReading), history.map(fromHourlySummary), forecast.map(fromHourlySummary)),
     reading: fromReading(latest),

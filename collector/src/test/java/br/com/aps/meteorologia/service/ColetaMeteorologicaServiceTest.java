@@ -5,7 +5,6 @@ import br.com.aps.meteorologia.client.DadosMeteorologicosAtuais;
 import br.com.aps.meteorologia.client.FonteMeteorologicaException;
 import br.com.aps.meteorologia.client.IFonteMeteorologica;
 import br.com.aps.meteorologia.client.SimuladorMeteorologico;
-import br.com.aps.meteorologia.dao.IEstacaoDAO;
 import br.com.aps.meteorologia.dao.ILeituraMeteorologicaDAO;
 import br.com.aps.meteorologia.dao.ILogColetaDAO;
 import br.com.aps.meteorologia.dao.PersistenciaException;
@@ -15,8 +14,10 @@ import br.com.aps.meteorologia.model.ModoOperacao;
 import br.com.aps.meteorologia.model.TipoErroColeta;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -26,6 +27,7 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,7 +40,8 @@ class ColetaMeteorologicaServiceTest {
 
     private IFonteMeteorologica fonteMeteorologica;
     private ILeituraMeteorologicaDAO leituraMeteorologicaDAO;
-    private IEstacaoDAO estacaoDAO;
+    private EstacoesMonitoradas estacoes;
+    private Estacao estacao;
     private ILogColetaDAO logColetaDAO;
     private ConversorLeituraMeteorologica conversorLeitura;
     private ColetaMeteorologicaService servicoColeta;
@@ -56,10 +59,9 @@ class ColetaMeteorologicaServiceTest {
         leituraMeteorologicaDAO = mock(ILeituraMeteorologicaDAO.class);
         when(leituraMeteorologicaDAO.salvar(any())).thenAnswer(chamada -> chamada.getArgument(0));
 
-        estacaoDAO = mock(IEstacaoDAO.class);
-        Estacao estacao = new Estacao();
-        estacao.setId(1L);
-        when(estacaoDAO.buscarOuCriar(any(), any(Double.class), any(Double.class))).thenReturn(estacao);
+        estacao = estacao(1L);
+        estacoes = mock(EstacoesMonitoradas.class);
+        when(estacoes.listar()).thenReturn(List.of(estacao));
 
         logColetaDAO = mock(ILogColetaDAO.class);
         conversorLeitura = new ConversorLeituraMeteorologica();
@@ -91,7 +93,7 @@ class ColetaMeteorologicaServiceTest {
     void coletaRealGravaCoordenadasModoEFonte() {
         when(fonteMeteorologica.obterDadosAtuais()).thenReturn(DADOS_METEOROLOGICOS);
 
-        LeituraMeteorologica leitura = servicoColeta.coletarESalvarLeitura();
+        LeituraMeteorologica leitura = servicoColeta.coletarESalvarLeitura(estacao);
 
         assertThat(leitura.getLatitude()).isEqualTo(-23.514938);
         assertThat(leitura.getLongitude()).isEqualTo(-46.610504);
@@ -106,7 +108,7 @@ class ColetaMeteorologicaServiceTest {
         SimuladorMeteorologico simulador =
                 new SimuladorMeteorologico("CHUVA_FORTE", -23.5505, -46.6333, "America/Sao_Paulo");
 
-        LeituraMeteorologica leitura = criarServico(simulador).coletarESalvarLeitura();
+        LeituraMeteorologica leitura = criarServico(simulador).coletarESalvarLeitura(estacao);
 
         assertThat(leitura.getModoOperacao()).isEqualTo(ModoOperacao.SIMULADO);
         assertThat(leitura.getFonteDados()).isEqualTo("Simulador");
@@ -177,9 +179,42 @@ class ColetaMeteorologicaServiceTest {
         assertThatCode(servicoColeta::executarColetaAgendada).doesNotThrowAnyException();
     }
 
+    @Test
+    void coletaTodasAsCidadesEmUsoUmaVezPorIntervalo() {
+        when(fonteMeteorologica.obterDadosAtuais()).thenReturn(DADOS_METEOROLOGICOS);
+        when(estacoes.listar()).thenReturn(List.of(estacao(1L), estacao(2L)));
+
+        for (int verificacao = 0; verificacao < 5; verificacao++) servicoColeta.executarColetaAgendada();
+
+        ArgumentCaptor<LeituraMeteorologica> salvas = ArgumentCaptor.forClass(LeituraMeteorologica.class);
+        verify(leituraMeteorologicaDAO, times(2)).salvar(salvas.capture());
+        assertThat(salvas.getAllValues()).extracting(LeituraMeteorologica::getEstacaoId).containsExactly(1L, 2L);
+        assertThat(salvas.getAllValues()).noneMatch(LeituraMeteorologica::isDadoRepetido);
+    }
+
+    @Test
+    void falhaEmUmaCidadeNaoImpedeAsOutras() {
+        when(fonteMeteorologica.obterDadosAtuais()).thenThrow(new FonteMeteorologicaException("Fora do ar", TipoErroColeta.REDE))
+                .thenReturn(DADOS_METEOROLOGICOS);
+        when(estacoes.listar()).thenReturn(List.of(estacao(1L), estacao(2L)));
+
+        for (int verificacao = 0; verificacao < 5; verificacao++) servicoColeta.executarColetaAgendada();
+
+        ArgumentCaptor<LeituraMeteorologica> salvas = ArgumentCaptor.forClass(LeituraMeteorologica.class);
+        verify(leituraMeteorologicaDAO).salvar(salvas.capture());
+        assertThat(salvas.getValue().getEstacaoId()).isEqualTo(2L);
+    }
+
     private ColetaMeteorologicaService criarServico(IFonteMeteorologica fonte) {
         return new ColetaMeteorologicaService(
-                fonte, leituraMeteorologicaDAO, estacaoDAO, logColetaDAO, conversorLeitura,
-                "Estação Sorocaba", -23.5015, -47.4526, "America/Sao_Paulo");
+                fonte, leituraMeteorologicaDAO, estacoes, logColetaDAO, conversorLeitura, "America/Sao_Paulo", 600_000);
+    }
+
+    private static Estacao estacao(long id) {
+        Estacao estacao = new Estacao();
+        estacao.setId(id);
+        estacao.setLatitude(-23.5505);
+        estacao.setLongitude(-46.6333);
+        return estacao;
     }
 }

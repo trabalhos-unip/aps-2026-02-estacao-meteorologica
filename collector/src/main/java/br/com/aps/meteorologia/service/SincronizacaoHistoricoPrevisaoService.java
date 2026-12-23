@@ -3,9 +3,9 @@ package br.com.aps.meteorologia.service;
 import br.com.aps.meteorologia.client.ClienteOpenMeteo;
 import br.com.aps.meteorologia.client.FonteMeteorologicaException;
 import br.com.aps.meteorologia.client.RespostaSerieOpenMeteo;
-import br.com.aps.meteorologia.dao.IEstacaoDAO;
 import br.com.aps.meteorologia.dao.ResumoDiarioMeteorologicoDAO;
 import br.com.aps.meteorologia.dao.ResumoHorarioMeteorologicoDAO;
+import br.com.aps.meteorologia.model.Estacao;
 import br.com.aps.meteorologia.model.ResumoDiarioMeteorologico;
 import br.com.aps.meteorologia.model.ResumoHorarioMeteorologico;
 import br.com.aps.meteorologia.model.TipoResumoDiario;
@@ -13,11 +13,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -44,72 +44,47 @@ public class SincronizacaoHistoricoPrevisaoService {
     private final ClienteOpenMeteo client;
     private final ResumoDiarioMeteorologicoDAO dao;
     private final ResumoHorarioMeteorologicoDAO daoHorario;
-    private final IEstacaoDAO estacaoDAO;
-    private final String nomeEstacao;
-    private final double latitude;
-    private final double longitude;
+    private final EstacoesMonitoradas estacoes;
     private final ZoneId zona;
     private final int diasHistorico;
     private final int diasPrevisao;
-    /** Última estação para a qual os resumos foram atualizados com sucesso. */
-    private volatile Long estacaoSincronizada;
+    private final AgendaPorEstacao agenda;
 
     public SincronizacaoHistoricoPrevisaoService(ClienteOpenMeteo client,
                                                   ResumoDiarioMeteorologicoDAO dao,
                                                   ResumoHorarioMeteorologicoDAO daoHorario,
-                                                  IEstacaoDAO estacaoDAO,
-                                                  @Value("${estacao.nome}") String nomeEstacao,
-                                                  @Value("${openmeteo.latitude}") double latitude,
-                                                  @Value("${openmeteo.longitude}") double longitude,
+                                                  EstacoesMonitoradas estacoes,
                                                   @Value("${openmeteo.timezone}") String timezone,
                                                   @Value("${sincronizacao.historico-dias:30}") int diasHistorico,
-                                                  @Value("${sincronizacao.previsao-dias:15}") int diasPrevisao) {
+                                                  @Value("${sincronizacao.previsao-dias:15}") int diasPrevisao,
+                                                  @Value("${sincronizacao.intervalo-ms:21600000}") long intervaloMs) {
         this.client = client;
         this.dao = dao;
         this.daoHorario = daoHorario;
-        this.estacaoDAO = estacaoDAO;
-        this.nomeEstacao = nomeEstacao;
-        this.latitude = latitude;
-        this.longitude = longitude;
+        this.estacoes = estacoes;
         this.zona = ZoneId.of(timezone);
         this.diasHistorico = diasHistorico;
         this.diasPrevisao = diasPrevisao;
-    }
-
-    /** A primeira carga ocorre assim que o coletor fica pronto. */
-    @EventListener(ApplicationReadyEvent.class)
-    public void sincronizarAoIniciar() {
-        sincronizar();
-    }
-
-    /** Atualiza previsões sem aumentar a frequência normal das leituras instantâneas. */
-    @Scheduled(fixedDelayString = "${sincronizacao.intervalo-ms:21600000}", initialDelayString = "${sincronizacao.intervalo-ms:21600000}")
-    public void sincronizarAgendado() {
-        sincronizar();
+        this.agenda = new AgendaPorEstacao(Duration.ofMillis(intervaloMs));
     }
 
     /**
-     * Não espera a rotina de seis horas quando a pessoa troca a cidade na tela.
-     * A próxima verificação encontra a nova estação ativa e carrega o histórico
-     * e a previsão dela sem misturar dados com a estação anterior.
+     * Atualiza uma estação por vez, a cada seis horas para cada cidade. Uma cidade recém-aberta passa na frente,
+     * e quem volta a uma cidade atualizada há pouco não gasta outra consulta.
      */
-    @Scheduled(fixedDelayString = "${sincronizacao.verificacao-estacao-ms:10000}",
-            initialDelayString = "${sincronizacao.verificacao-estacao-ms:10000}")
-    public void sincronizarQuandoEstacaoMudar() {
+    @Scheduled(fixedDelayString = "${sincronizacao.verificacao-estacao-ms:10000}")
+    public void sincronizarPendente() {
         try {
-            var ativa = estacaoDAO.buscarAtiva();
-            if (ativa.isPresent() && !ativa.get().getId().equals(estacaoSincronizada)) {
-                sincronizar();
-            }
+            agenda.proxima(estacoes.listar(), Instant.now()).ifPresent(this::sincronizar);
         } catch (RuntimeException e) {
-            log.warn("Verificação da estação ativa ignorada: {}", e.getMessage());
+            log.warn("Verificação das estações em uso ignorada: {}", e.getMessage());
         }
     }
 
-    public synchronized void sincronizar() {
+    private void sincronizar(Estacao estacao) {
+        agenda.adiar(estacao.getId(), Instant.now()); // só vale o prazo normal se tudo abaixo der certo
         try {
             LocalDate hoje = LocalDate.now(zona);
-            var estacao = estacaoDAO.buscarAtiva().orElseGet(() -> estacaoDAO.buscarOuCriar(nomeEstacao, latitude, longitude));
             Long estacaoId = estacao.getId();
             RespostaSerieOpenMeteo serie = client.buscarSerieHoraria(diasHistorico, diasPrevisao,
                     estacao.getLatitude(), estacao.getLongitude(), estacao.getFusoHorario());
@@ -133,8 +108,8 @@ public class SincronizacaoHistoricoPrevisaoService {
             horarios.forEach(horario -> horario.setEstacaoId(estacaoId));
             daoHorario.salvarOuAtualizarTodos(estacaoId, horarios);
             daoHorario.removerPrevisoesAnterioresA(estacaoId, agora.truncatedTo(ChronoUnit.HOURS));
-            estacaoSincronizada = estacaoId;
-            log.info("Histórico e previsão sincronizados: {} dias históricos, {} dias previstos e {} pontos horários", historicos, previsoes, horarios.size());
+            agenda.concluir(estacaoId, Instant.now());
+            log.info("Histórico e previsão de {} sincronizados: {} dias históricos, {} dias previstos e {} pontos horários", estacao.getCidade(), historicos, previsoes, horarios.size());
         } catch (FonteMeteorologicaException e) {
             log.warn("Sincronização de histórico/previsão ignorada — falha na API: {}", e.getMessage());
         } catch (RuntimeException e) {

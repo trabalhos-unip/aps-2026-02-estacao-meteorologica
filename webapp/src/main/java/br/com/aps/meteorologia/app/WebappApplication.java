@@ -17,6 +17,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Aplicação 2 — Web: Navegador → LeituraMeteorologicaServlet → ConsultaMeteorologicaService
@@ -27,6 +28,7 @@ import org.springframework.context.annotation.Bean;
  * {@code src/main/webapp} (index.html, css/, js/). Por isso não é necessário {@code WEB-INF/web.xml}.
  * O acesso ao banco NÃO é feito pelo Spring: o DAO usa a {@link HibernateUtil} e o {@code hibernate.cfg.xml}.
  */
+@EnableScheduling
 @SpringBootApplication(scanBasePackages = "br.com.aps.meteorologia")
 public class WebappApplication {
 

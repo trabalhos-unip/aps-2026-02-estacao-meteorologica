@@ -28,8 +28,8 @@ O banco possui cinco tabelas principais:
 
 A instalação inicial utiliza **Sorocaba/SP**. Pela tela de configurações, é possível escolher qualquer cidade do
 Brasil informando cidade e UF. A aplicação consulta a Geocoding API da Open-Meteo, persiste cidade, UF, coordenadas e
-fuso no MySQL e marca essa estação como ativa. Leituras e resumos são isolados por estação; o collector usa as
-coordenadas da estação ativa no próximo ciclo, sem precisar ser reiniciado.
+fuso no MySQL. A escolha fica no navegador de cada visitante: trocar de cidade em um aparelho não muda a dos outros.
+Leituras e resumos são isolados por estação, e o collector atualiza todas as cidades que alguém está usando.
 
 ## Organização e princípios SOLID
 
@@ -160,9 +160,10 @@ Para interromper uma aplicação iniciada pelo terminal, pressione `Ctrl+C`.
 ### Trocar de cidade
 
 Com o **webapp** e o **collector** em execução, abra **Configurações**, informe a cidade e selecione a UF. O país é
-fixado em Brasil. Ao salvar, o webapp obtém as coordenadas na Open-Meteo, cria ou atualiza a estação no banco e a
-ativa. A próxima coleta já usa a nova posição. Os dados históricos da cidade anterior continuam guardados, mas não
-são exibidos enquanto outra estação estiver ativa. Em instantes, o collector também carrega os 30 dias
+fixado em Brasil. Ao salvar, o webapp obtém as coordenadas na Open-Meteo, cria a estação no banco e a
+coloca em uso. A cidade escolhida fica guardada só naquele navegador; quem ainda não escolheu vê a cidade padrão. O
+collector mantém todas as cidades em uso atualizadas. A que ninguém abre por duas horas sai da coleta, sem perder os
+dados, e volta sozinha quando alguém a abrir. Em instantes, o collector também carrega os 30 dias
 históricos e os 15 dias de previsão da nova cidade.
 
 ## Modos de coleta
@@ -203,7 +204,9 @@ sempre que alterar o modo ou o cenário.
 | `MYSQL_DATABASE` | `estacao_meteorologica` | Nome do banco |
 | `MYSQL_USER` | `aps` | Usuário da aplicação |
 | `MYSQL_PASSWORD` | vazio | Senha local do usuário da aplicação |
-| `ESTACAO_NOME` | `Estação Sorocaba` | Alternativa usada somente antes do primeiro cadastro no banco |
+| `ESTACAO_CIDADE` / `ESTACAO_ESTADO` | `Sorocaba` / `SP` | Cidade padrão, de quem ainda não escolheu a sua |
+| `ESTACAO_TEMPO_SEM_USO` | `2h` | Tempo sem visitas para uma cidade sair da coleta |
+| `ESTACAO_LIMITE_EM_USO` | `30` | Máximo de cidades na coleta ao mesmo tempo |
 | `OPENMETEO_LATITUDE` | `-23.5015` | Coordenada alternativa antes do primeiro cadastro ou no modo simulado |
 | `OPENMETEO_LONGITUDE` | `-47.4526` | Coordenada alternativa antes do primeiro cadastro ou no modo simulado |
 | `COLETA_INTERVALO_MS` | `10000` | Intervalo entre coletas em milissegundos |
@@ -226,7 +229,7 @@ necessários de teste e demonstração, respeitando os limites da Open-Meteo.
 | <http://localhost:8080/api/leituras?modo=REAL> | Somente leituras reais |
 | <http://localhost:8080/api/leituras?modo=SIMULADO> | Somente leituras simuladas |
 | <http://localhost:8080/api/leituras/total> | Quantidade total de leituras |
-| <http://localhost:8080/api/estacao> | Estação brasileira ativa |
+| <http://localhost:8080/api/estacao?cidade=Campinas&estado=SP> | Estação da cidade (sem parâmetros, a padrão) |
 
 A consulta por período também está disponível:
 

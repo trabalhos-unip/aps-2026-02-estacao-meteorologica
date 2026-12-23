@@ -3,10 +3,10 @@ package br.com.aps.meteorologia.service;
 import br.com.aps.meteorologia.client.DadosMeteorologicosAtuais;
 import br.com.aps.meteorologia.client.FonteMeteorologicaException;
 import br.com.aps.meteorologia.client.IFonteMeteorologica;
-import br.com.aps.meteorologia.dao.IEstacaoDAO;
 import br.com.aps.meteorologia.dao.ILeituraMeteorologicaDAO;
 import br.com.aps.meteorologia.dao.ILogColetaDAO;
 import br.com.aps.meteorologia.dao.PersistenciaException;
+import br.com.aps.meteorologia.model.Estacao;
 import br.com.aps.meteorologia.model.LeituraMeteorologica;
 import br.com.aps.meteorologia.model.LogColeta;
 import br.com.aps.meteorologia.model.StatusColeta;
@@ -18,9 +18,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Optional;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Orquestra a obtenção, conversão e persistência de cada leitura meteorológica. */
 @Service
@@ -31,113 +34,83 @@ public class ColetaMeteorologicaService {
 
     private final IFonteMeteorologica fonteMeteorologica;
     private final ILeituraMeteorologicaDAO leituraMeteorologicaDAO;
-    private final IEstacaoDAO estacaoDAO;
+    private final EstacoesMonitoradas estacoes;
     private final ILogColetaDAO logColetaDAO;
     private final ConversorLeituraMeteorologica conversorLeitura;
     private final ZoneId fusoHorario;
-    private final String nomeEstacao;
-    private final double latitudeEstacao;
-    private final double longitudeEstacao;
-
-    private Long estacaoId;
-    private volatile Long estacaoDaUltimaColeta;
-    private LocalDateTime ultimaDataHoraFonte;
+    private final AgendaPorEstacao agenda;
+    private final Map<Long, LocalDateTime> ultimaDataHoraFonte = new ConcurrentHashMap<>();
 
     public ColetaMeteorologicaService(IFonteMeteorologica fonteMeteorologica,
                                       ILeituraMeteorologicaDAO leituraMeteorologicaDAO,
-                                      IEstacaoDAO estacaoDAO,
+                                      EstacoesMonitoradas estacoes,
                                       ILogColetaDAO logColetaDAO,
                                       ConversorLeituraMeteorologica conversorLeitura,
-                                      @Value("${estacao.nome}") String nomeEstacao,
-                                      @Value("${openmeteo.latitude}") double latitudeEstacao,
-                                      @Value("${openmeteo.longitude}") double longitudeEstacao,
-                                      @Value("${openmeteo.timezone}") String fusoHorario) {
+                                      @Value("${openmeteo.timezone}") String fusoHorario,
+                                      @Value("${coleta.intervalo-ms:10000}") long intervaloMs) {
         this.fonteMeteorologica = fonteMeteorologica;
         this.leituraMeteorologicaDAO = leituraMeteorologicaDAO;
-        this.estacaoDAO = estacaoDAO;
+        this.estacoes = estacoes;
         this.logColetaDAO = logColetaDAO;
         this.conversorLeitura = conversorLeitura;
-        this.nomeEstacao = nomeEstacao;
-        this.latitudeEstacao = latitudeEstacao;
-        this.longitudeEstacao = longitudeEstacao;
         this.fusoHorario = ZoneId.of(fusoHorario);
+        this.agenda = new AgendaPorEstacao(Duration.ofMillis(intervaloMs));
     }
 
-    @Scheduled(fixedDelayString = "${coleta.intervalo-ms:10000}")
+    /**
+     * Coleta uma estação por vez: a que estiver com o prazo vencido há mais tempo. A lista é relida a cada
+     * verificação, então uma cidade recém-aberta não espera a fila das outras.
+     */
+    @Scheduled(fixedDelayString = "${coleta.verificacao-estacao-ms:1000}")
     public void executarColetaAgendada() {
+        try {
+            agenda.proxima(estacoes.listar(), Instant.now()).ifPresent(this::coletar);
+        } catch (RuntimeException erro) {
+            LOG.warn("Verificação das estações em uso ignorada: {}", erro.getMessage());
+        }
+    }
+
+    private void coletar(Estacao estacao) {
         long inicioColeta = System.nanoTime();
         try {
-            LeituraMeteorologica leitura = coletarESalvarLeitura();
-            registrarColetaComSucesso(leitura, calcularDuracaoEmMilissegundos(inicioColeta));
-            LOG.info("Leitura #{} salva [{}]", leitura.getId(), leitura.getModoOperacao());
+            LeituraMeteorologica leitura = coletarESalvarLeitura(estacao);
+            agenda.concluir(estacao.getId(), Instant.now());
+            registrarColetaComSucesso(estacao, leitura, calcularDuracaoEmMilissegundos(inicioColeta));
+            LOG.info("Leitura #{} de {} salva [{}]", leitura.getId(), estacao.getCidade(), leitura.getModoOperacao());
         } catch (FonteMeteorologicaException erro) {
-            registrarFalhaNaColeta(erro, erro.getTipoErro(), erro.getCodigoHttp(),
+            registrarFalhaNaColeta(estacao, erro, erro.getTipoErro(), erro.getCodigoHttp(),
                     calcularDuracaoEmMilissegundos(inicioColeta));
-            LOG.warn("Coleta ignorada: {}", erro.getMessage());
+            LOG.warn("Coleta de {} ignorada: {}", estacao.getCidade(), erro.getMessage());
         } catch (PersistenciaException erro) {
-            registrarFalhaNaColeta(erro, TipoErroColeta.BANCO, null,
+            registrarFalhaNaColeta(estacao, erro, TipoErroColeta.BANCO, null,
                     calcularDuracaoEmMilissegundos(inicioColeta));
-            LOG.error("Coleta ignorada: {}", erro.getMessage());
+            LOG.error("Coleta de {} ignorada: {}", estacao.getCidade(), erro.getMessage());
         } catch (RuntimeException erro) {
-            registrarFalhaNaColeta(erro, TipoErroColeta.OUTRO, null,
+            registrarFalhaNaColeta(estacao, erro, TipoErroColeta.OUTRO, null,
                     calcularDuracaoEmMilissegundos(inicioColeta));
-            LOG.error("Coleta ignorada", erro);
+            LOG.error("Coleta de {} ignorada", estacao.getCidade(), erro);
         }
     }
 
-    /** Faz uma leitura imediata apenas quando a pessoa escolhe outra estação. */
-    @Scheduled(fixedDelayString = "${coleta.verificacao-estacao-ms:1000}",
-            initialDelayString = "${coleta.verificacao-estacao-ms:1000}")
-    public void coletarQuandoEstacaoMudar() {
-        try {
-            var ativa = estacaoDAO.buscarAtiva();
-            if (ativa.isPresent() && !ativa.get().getId().equals(estacaoDaUltimaColeta)) {
-                executarColetaAgendada();
-            }
-        } catch (RuntimeException erro) {
-            LOG.warn("Verificação da estação ativa ignorada: {}", erro.getMessage());
-        }
-    }
-
-    public LeituraMeteorologica coletarESalvarLeitura() {
-        var estacao = obterEstacaoAtiva();
-        double latitude = estacao.getLatitude() == null ? latitudeEstacao : estacao.getLatitude();
-        double longitude = estacao.getLongitude() == null ? longitudeEstacao : estacao.getLongitude();
-        String fuso = estacao.getFusoHorario() == null ? fusoHorario.getId() : estacao.getFusoHorario();
-        DadosMeteorologicosAtuais dadosAtuais = fonteMeteorologica.obterDadosAtuais(latitude, longitude, fuso);
+    public LeituraMeteorologica coletarESalvarLeitura(Estacao estacao) {
+        DadosMeteorologicosAtuais dadosAtuais = fonteMeteorologica.obterDadosAtuais(
+                estacao.getLatitude(), estacao.getLongitude(), estacao.getFusoHorario());
         LeituraMeteorologica leitura = conversorLeitura.converterParaLeitura(
                 dadosAtuais, DataHoraUtil.agora(fusoHorario));
         leitura.setEstacaoId(estacao.getId());
         leitura.setModoOperacao(fonteMeteorologica.obterModoOperacao());
         leitura.setFonteDados(fonteMeteorologica.obterNomeFonte());
         leitura.setDadoRepetido(leitura.getDataHoraFonte() != null
-                && leitura.getDataHoraFonte().equals(ultimaDataHoraFonte));
+                && leitura.getDataHoraFonte().equals(ultimaDataHoraFonte.get(estacao.getId())));
 
         LeituraMeteorologica leituraSalva = leituraMeteorologicaDAO.salvar(leitura);
-        ultimaDataHoraFonte = leituraSalva.getDataHoraFonte();
-        estacaoDaUltimaColeta = estacao.getId();
+        if (leituraSalva.getDataHoraFonte() != null) ultimaDataHoraFonte.put(estacao.getId(), leituraSalva.getDataHoraFonte());
         return leituraSalva;
     }
 
-    private synchronized Long obterEstacaoId() {
-        if (estacaoId == null) {
-            estacaoId = estacaoDAO.buscarOuCriar(nomeEstacao, latitudeEstacao, longitudeEstacao).getId();
-        }
-        return estacaoId;
-    }
-
-    private synchronized br.com.aps.meteorologia.model.Estacao obterEstacaoAtiva() {
-        // Alguns adaptadores legados (e mocks de integrações) podem devolver null
-        // em vez de Optional.empty(); trate ambos como "nenhuma estação ativa".
-        var ativa = Optional.ofNullable(estacaoDAO.buscarAtiva()).orElse(Optional.empty());
-        if (ativa.isPresent()) return ativa.get();
-        estacaoId = obterEstacaoId();
-        return estacaoDAO.buscarOuCriar(nomeEstacao, latitudeEstacao, longitudeEstacao);
-    }
-
-    private void registrarColetaComSucesso(LeituraMeteorologica leitura, int duracaoMilissegundos) {
+    private void registrarColetaComSucesso(Estacao estacao, LeituraMeteorologica leitura, int duracaoMilissegundos) {
         try {
-            LogColeta logColeta = criarLogColeta(StatusColeta.SUCESSO, duracaoMilissegundos);
+            LogColeta logColeta = criarLogColeta(estacao, StatusColeta.SUCESSO, duracaoMilissegundos);
             logColeta.setLeituraId(leitura.getId());
             logColetaDAO.salvar(logColeta);
         } catch (RuntimeException erro) {
@@ -145,10 +118,11 @@ public class ColetaMeteorologicaService {
         }
     }
 
-    private void registrarFalhaNaColeta(RuntimeException erro, TipoErroColeta tipoErro,
+    private void registrarFalhaNaColeta(Estacao estacao, RuntimeException erro, TipoErroColeta tipoErro,
                                         Integer codigoHttp, int duracaoMilissegundos) {
+        agenda.adiar(estacao.getId(), Instant.now());
         try {
-            LogColeta logColeta = criarLogColeta(StatusColeta.ERRO, duracaoMilissegundos);
+            LogColeta logColeta = criarLogColeta(estacao, StatusColeta.ERRO, duracaoMilissegundos);
             logColeta.setTipoErro(tipoErro);
             logColeta.setHttpStatus(codigoHttp);
             logColeta.setMensagem(resumirMensagem(erro.getMessage()));
@@ -158,9 +132,9 @@ public class ColetaMeteorologicaService {
         }
     }
 
-    private LogColeta criarLogColeta(StatusColeta status, int duracaoMilissegundos) {
+    private LogColeta criarLogColeta(Estacao estacao, StatusColeta status, int duracaoMilissegundos) {
         LogColeta logColeta = new LogColeta();
-        logColeta.setEstacaoId(obterEstacaoAtiva().getId());
+        logColeta.setEstacaoId(estacao.getId());
         logColeta.setDataHora(DataHoraUtil.agora(fusoHorario));
         logColeta.setModoOperacao(fonteMeteorologica.obterModoOperacao());
         logColeta.setStatus(status);

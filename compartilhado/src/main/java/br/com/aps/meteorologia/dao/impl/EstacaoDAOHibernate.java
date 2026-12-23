@@ -4,37 +4,12 @@ import br.com.aps.meteorologia.dao.IEstacaoDAO;
 import br.com.aps.meteorologia.model.Estacao;
 
 import java.text.Normalizer;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
 /** Persistência de estações implementada com Hibernate. */
 public class EstacaoDAOHibernate implements IEstacaoDAO {
-
-    @Override
-    public Estacao buscarOuCriar(String nome, double latitude, double longitude) {
-        validarNome(nome);
-        validarCoordenadas(latitude, longitude);
-        String nomeNormalizado = nome.trim();
-
-        Estacao existente = OperacaoHibernate.consultar("Erro ao buscar a estação",
-                sessao -> sessao.createQuery("from Estacao e where e.nome = :nome", Estacao.class)
-                        .setParameter("nome", nomeNormalizado)
-                        .uniqueResult());
-        if (existente != null) {
-            return existente;
-        }
-
-        return OperacaoHibernate.executarTransacao("Erro ao criar a estação", sessao -> {
-            Estacao novaEstacao = new Estacao();
-            novaEstacao.setNome(nomeNormalizado);
-            novaEstacao.setCidade(nomeNormalizado);
-            novaEstacao.setEstado("SP");
-            novaEstacao.setLatitude(latitude);
-            novaEstacao.setLongitude(longitude);
-            sessao.persist(novaEstacao);
-            return novaEstacao;
-        });
-    }
 
     @Override
     public Estacao salvarEAtivar(String cidade, String estado, double latitude, double longitude, String fusoHorario) {
@@ -43,7 +18,6 @@ public class EstacaoDAOHibernate implements IEstacaoDAO {
         if (!uf.matches("[A-Z]{2}")) throw new IllegalArgumentException("Informe a sigla do estado, por exemplo SP");
         String chave = "BR:" + uf + ":" + normalizar(cidade);
         return OperacaoHibernate.executarTransacao("Erro ao salvar a estação", sessao -> {
-            sessao.createMutationQuery("update Estacao e set e.ativa = false where e.ativa = true").executeUpdate();
             Estacao estacao = sessao.createQuery("from Estacao e where e.nome = :nome", Estacao.class)
                     .setParameter("nome", chave).uniqueResult();
             boolean nova = estacao == null;
@@ -63,10 +37,16 @@ public class EstacaoDAOHibernate implements IEstacaoDAO {
     }
 
     @Override
-    public Optional<Estacao> buscarAtiva() {
-        return Optional.ofNullable(OperacaoHibernate.consultar("Erro ao buscar a estação ativa", sessao ->
-                sessao.createQuery("from Estacao e where e.ativa = true order by e.id desc", Estacao.class)
-                        .setMaxResults(1).uniqueResult()));
+    public List<Estacao> buscarAtivas() {
+        return OperacaoHibernate.consultar("Erro ao buscar as estações em uso", sessao ->
+                sessao.createQuery("from Estacao e where e.ativa = true order by e.id", Estacao.class).getResultList());
+    }
+
+    @Override
+    public void definirAtiva(Long id, boolean ativa) {
+        OperacaoHibernate.executarTransacao("Erro ao atualizar o uso da estação", sessao ->
+                sessao.createMutationQuery("update Estacao e set e.ativa = :ativa where e.id = :id")
+                        .setParameter("ativa", ativa).setParameter("id", id).executeUpdate());
     }
 
     @Override

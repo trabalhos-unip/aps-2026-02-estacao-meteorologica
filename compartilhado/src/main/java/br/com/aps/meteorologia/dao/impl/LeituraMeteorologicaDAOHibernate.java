@@ -27,19 +27,19 @@ public class LeituraMeteorologicaDAOHibernate implements ILeituraMeteorologicaDA
     }
 
     @Override
-    public Optional<LeituraMeteorologica> buscarUltima(ModoOperacao modoOperacao) {
+    public Optional<LeituraMeteorologica> buscarUltima(Long estacaoId, ModoOperacao modoOperacao) {
         return OperacaoHibernate.consultar("Erro ao buscar a última leitura", sessao ->
-                criarConsulta(sessao, montarComplementoOrdenado("", modoOperacao), modoOperacao)
+                criarConsulta(sessao, List.of(), estacaoId, modoOperacao)
                         .setMaxResults(1)
                         .uniqueResultOptional());
     }
 
     @Override
-    public List<LeituraMeteorologica> buscarUltimas(int limite, ModoOperacao modoOperacao) {
+    public List<LeituraMeteorologica> buscarUltimas(Long estacaoId, int limite, ModoOperacao modoOperacao) {
         validarLimite(limite);
         return OperacaoHibernate.consultar("Erro ao buscar as últimas leituras", sessao -> {
             List<LeituraMeteorologica> leiturasEmOrdemDecrescente = criarConsulta(
-                    sessao, montarComplementoOrdenado("", modoOperacao), modoOperacao)
+                    sessao, List.of(), estacaoId, modoOperacao)
                     .setMaxResults(limite)
                     .getResultList();
             return inverterParaOrdemCronologica(leiturasEmOrdemDecrescente);
@@ -47,14 +47,13 @@ public class LeituraMeteorologicaDAOHibernate implements ILeituraMeteorologicaDA
     }
 
     @Override
-    public List<LeituraMeteorologica> buscarPorPeriodo(LocalDateTime dataInicio, LocalDateTime dataFim,
+    public List<LeituraMeteorologica> buscarPorPeriodo(Long estacaoId, LocalDateTime dataInicio, LocalDateTime dataFim,
                                                        ModoOperacao modoOperacao, int limite) {
         validarPeriodo(dataInicio, dataFim);
         validarLimite(limite);
         return OperacaoHibernate.consultar("Erro ao buscar leituras por período", sessao -> {
-            String filtroPeriodo = " where l.dataHoraColeta between :inicio and :fim";
             List<LeituraMeteorologica> leiturasEmOrdemDecrescente = criarConsulta(
-                    sessao, montarComplementoOrdenado(filtroPeriodo, modoOperacao), modoOperacao)
+                    sessao, List.of("l.dataHoraColeta between :inicio and :fim"), estacaoId, modoOperacao)
                     .setParameter("inicio", dataInicio)
                     .setParameter("fim", dataFim)
                     .setMaxResults(limite)
@@ -70,24 +69,17 @@ public class LeituraMeteorologicaDAOHibernate implements ILeituraMeteorologicaDA
                         .getSingleResult());
     }
 
-    private static String montarComplementoOrdenado(String clausulaWhere, ModoOperacao modoOperacao) {
-        String ordenacao = " order by l.dataHoraColeta desc, l.id desc";
-        if (modoOperacao == null) {
-            return clausulaWhere + ordenacao;
-        }
-        String filtroModo = clausulaWhere.isEmpty()
-                ? " where l.modoOperacao = :modoOperacao"
-                : clausulaWhere + " and l.modoOperacao = :modoOperacao";
-        return filtroModo + ordenacao;
-    }
-
-    private static Query<LeituraMeteorologica> criarConsulta(Session sessao, String complementoHql,
-                                                              ModoOperacao modoOperacao) {
-        Query<LeituraMeteorologica> consulta = sessao.createQuery(
-                "from LeituraMeteorologica l" + complementoHql, LeituraMeteorologica.class);
-        if (modoOperacao != null) {
-            consulta.setParameter("modoOperacao", modoOperacao);
-        }
+    /** A chave única (estação, data/hora da coleta) já serve de índice para o filtro por estação com esta ordem. */
+    private static Query<LeituraMeteorologica> criarConsulta(Session sessao, List<String> filtrosIniciais,
+                                                              Long estacaoId, ModoOperacao modoOperacao) {
+        List<String> filtros = new ArrayList<>(filtrosIniciais);
+        if (estacaoId != null) filtros.add("l.estacaoId = :estacaoId");
+        if (modoOperacao != null) filtros.add("l.modoOperacao = :modoOperacao");
+        String where = filtros.isEmpty() ? "" : " where " + String.join(" and ", filtros);
+        Query<LeituraMeteorologica> consulta = sessao.createQuery("from LeituraMeteorologica l" + where
+                + " order by l.dataHoraColeta desc, l.id desc", LeituraMeteorologica.class);
+        if (estacaoId != null) consulta.setParameter("estacaoId", estacaoId);
+        if (modoOperacao != null) consulta.setParameter("modoOperacao", modoOperacao);
         return consulta;
     }
 

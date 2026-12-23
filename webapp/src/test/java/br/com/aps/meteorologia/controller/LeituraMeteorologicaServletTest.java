@@ -40,7 +40,7 @@ class LeituraMeteorologicaServletTest {
     @MockitoBean
     private ILeituraMeteorologicaDAO dao;
 
-    /** Isola os contratos HTTP das regras da estação ativa, cobertas no serviço. */
+    /** Sem estação cadastrada: isola os contratos HTTP das regras de cidade, cobertas em EstacoesEmUsoServiceTest. */
     @MockitoBean
     private IEstacaoDAO estacaoDAO;
 
@@ -66,7 +66,7 @@ class LeituraMeteorologicaServletTest {
 
     @Test
     void ultimaLeitura() throws Exception {
-        when(dao.buscarUltima(null)).thenReturn(Optional.of(leitura(7, 14.0)));
+        when(dao.buscarUltima(null, null)).thenReturn(Optional.of(leitura(7, 14.0)));
 
         HttpResponse<String> resposta = get("/api/leituras/ultima");
 
@@ -79,7 +79,7 @@ class LeituraMeteorologicaServletTest {
 
     @Test
     void bancoVazioDevolveMensagem() throws Exception {
-        when(dao.buscarUltima(null)).thenReturn(Optional.empty());
+        when(dao.buscarUltima(null, null)).thenReturn(Optional.empty());
 
         HttpResponse<String> resposta = get("/api/leituras/ultima");
 
@@ -89,7 +89,7 @@ class LeituraMeteorologicaServletTest {
 
     @Test
     void ultimasLeituras() throws Exception {
-        when(dao.buscarUltimas(2, null)).thenReturn(List.of(leitura(1, 13.0), leitura(2, 14.0)));
+        when(dao.buscarUltimas(null, 2, null)).thenReturn(List.of(leitura(1, 13.0), leitura(2, 14.0)));
 
         HttpResponse<String> resposta = get("/api/leituras?limite=2");
 
@@ -106,7 +106,7 @@ class LeituraMeteorologicaServletTest {
 
     @Test
     void consultaPorPeriodo() throws Exception {
-        when(dao.buscarPorPeriodo(any(), any(), isNull(), eq(1000))).thenReturn(List.of(leitura(1, 13.0)));
+        when(dao.buscarPorPeriodo(isNull(), any(), any(), isNull(), eq(1000))).thenReturn(List.of(leitura(1, 13.0)));
 
         HttpResponse<String> resposta = get("/api/leituras/periodo?inicio=2026-10-20T00:00:00&fim=2026-10-20T23:59:59");
 
@@ -122,7 +122,7 @@ class LeituraMeteorologicaServletTest {
 
     @Test
     void bancoIndisponivel() throws Exception {
-        when(dao.buscarUltimas(100, null)).thenThrow(new PersistenciaException("Connection refused", null));
+        when(dao.buscarUltimas(null, 100, null)).thenThrow(new PersistenciaException("Connection refused", null));
 
         HttpResponse<String> resposta = get("/api/leituras");
 
@@ -132,18 +132,18 @@ class LeituraMeteorologicaServletTest {
 
     @Test
     void filtraPorModo() throws Exception {
-        when(dao.buscarUltimas(eq(100), any())).thenReturn(List.of(leitura(1, 13.0)));
-        when(dao.buscarUltima(any())).thenReturn(Optional.of(leitura(1, 13.0)));
-        when(dao.buscarPorPeriodo(any(), any(), any(), anyInt())).thenReturn(List.of());
+        when(dao.buscarUltimas(isNull(), eq(100), any())).thenReturn(List.of(leitura(1, 13.0)));
+        when(dao.buscarUltima(isNull(), any())).thenReturn(Optional.of(leitura(1, 13.0)));
+        when(dao.buscarPorPeriodo(isNull(), any(), any(), any(), anyInt())).thenReturn(List.of());
 
         assertThat(get("/api/leituras?modo=SIMULADO").statusCode()).isEqualTo(200);
         assertThat(get("/api/leituras/ultima?modo=real").statusCode()).isEqualTo(200);
         assertThat(get("/api/leituras/periodo?inicio=2026-10-20T00:00:00&fim=2026-10-20T23:59:59&modo=SIMULADO&limite=50")
                 .statusCode()).isEqualTo(200);
 
-        verify(dao).buscarUltimas(100, ModoOperacao.SIMULADO);
-        verify(dao).buscarUltima(ModoOperacao.REAL);
-        verify(dao).buscarPorPeriodo(LocalDateTime.of(2026, 10, 20, 0, 0), LocalDateTime.of(2026, 10, 20, 23, 59, 59),
+        verify(dao).buscarUltimas(null, 100, ModoOperacao.SIMULADO);
+        verify(dao).buscarUltima(null, ModoOperacao.REAL);
+        verify(dao).buscarPorPeriodo(null, LocalDateTime.of(2026, 10, 20, 0, 0), LocalDateTime.of(2026, 10, 20, 23, 59, 59),
                 ModoOperacao.SIMULADO, 50);
     }
 

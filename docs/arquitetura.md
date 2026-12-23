@@ -251,8 +251,8 @@ da raiz do projeto. As propriedades usam `${VARIAVEL:padrão}`:
 
 | Propriedade | Variável no `.env` | Padrão |
 |---|---|---|
-| `estacao.nome` | `ESTACAO_NOME` | alternativa inicial antes de existir estação no banco |
-| `openmeteo.latitude` / `openmeteo.longitude` | `OPENMETEO_LATITUDE` / `OPENMETEO_LONGITUDE` | alternativas de contingência; a estação ativa no MySQL prevalece |
+| `estacao.cidade` / `estacao.estado` | `ESTACAO_CIDADE` / `ESTACAO_ESTADO` | Sorocaba / SP, a cidade padrão |
+| `openmeteo.latitude` / `openmeteo.longitude` | `OPENMETEO_LATITUDE` / `OPENMETEO_LONGITUDE` | coordenadas da cidade padrão, se ela ainda não estiver no banco |
 | `coleta.intervalo-ms` | `COLETA_INTERVALO_MS` | 10000 |
 | `coleta.modo` | `COLETA_MODO` | `REAL` (ou `SIMULADO`) |
 | `coleta.cenario` | `COLETA_CENARIO` | vazio = alterna os cenários (ou `TEMPO_SECO`, `CHUVA_FORTE`, `VENTO_FORTE`, `DADOS_INCOMPLETOS`) |
@@ -262,8 +262,9 @@ Os dados do banco (`MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, `
 classe `Configuracao` e aplicados pelo `HibernateUtil`, não pelo Spring.
 
 A localização efetiva não vem do `.env` depois do primeiro cadastro: `POST /api/estacao` recebe cidade e UF, valida
-o resultado brasileiro da Geocoding API da Open-Meteo e ativa a estação no MySQL. O collector e as consultas de
-leituras/resumos consultam essa estação ativa, mantendo as séries de cada cidade separadas.
+o resultado brasileiro da Geocoding API da Open-Meteo e cadastra a estação no MySQL. O servidor não guarda a escolha
+de ninguém: ela fica no navegador, que envia `cidade` e `estado` em cada consulta. A coluna `ativa` marca as cidades em
+uso, que o collector mantém atualizadas; a que fica duas horas sem visitas sai da coleta e volta quando alguém a abre.
 
 ### 4.6 Por que usar Spring Boot aqui
 

@@ -193,19 +193,32 @@ class LeituraMeteorologicaDAOHibernateTest {
     }
 
     @Test
-    void criaEstacaoDaCidadeEAtivaSomenteANova() {
+    void abrirUmaCidadeNaoTiraAsOutrasDeUso() {
         Estacao campinas = estacoes.salvarEAtivar("Campinas", "SP", -22.90556, -47.06083, "America/Sao_Paulo");
 
         assertThat(campinas.getId()).isNotNull();
         assertThat(campinas.getCidade()).isEqualTo("Campinas");
         assertThat(campinas.getEstado()).isEqualTo("SP");
         assertThat(campinas.getPais()).isEqualTo("BR");
-        assertThat(estacoes.buscarAtiva()).map(Estacao::getId).contains(campinas.getId());
         assertThat(estacoes.buscarPorCidadeEEstado("campinas", "sp")).map(Estacao::getId).contains(campinas.getId());
 
         Estacao sorocaba = estacoes.salvarEAtivar("Sorocaba", "SP", -23.50167, -47.45806, "America/Sao_Paulo");
+        assertThat(estacoes.buscarAtivas()).extracting(Estacao::getId).containsExactly(campinas.getId(), sorocaba.getId());
 
-        assertThat(sorocaba.getId()).isNotEqualTo(campinas.getId());
-        assertThat(estacoes.buscarAtiva()).map(Estacao::getId).contains(sorocaba.getId());
+        estacoes.definirAtiva(campinas.getId(), false);
+        assertThat(estacoes.buscarAtivas()).extracting(Estacao::getId).containsExactly(sorocaba.getId());
+    }
+
+    @Test
+    void leiturasDeUmaCidadeNaoSaemNaConsultaDeOutra() {
+        LeituraMeteorologica daOutra = leitura(BASE.plusMinutes(5), 30.0);
+        daOutra.setEstacaoId(2L);
+        dao.salvar(leitura(BASE, 20.0));
+        dao.salvar(daOutra);
+
+        assertThat(dao.buscarUltima(1L, null)).map(LeituraMeteorologica::getTemperatura).contains(20.0);
+        assertThat(dao.buscarUltimas(2L, 10, null)).extracting(LeituraMeteorologica::getTemperatura).containsExactly(30.0);
+        assertThat(dao.buscarPorPeriodo(1L, BASE, BASE.plusHours(1), null, 10)).hasSize(1);
+        assertThat(dao.buscarUltimas(10)).hasSize(2);
     }
 }

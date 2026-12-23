@@ -1,11 +1,12 @@
 // Ponto de entrada: guarda o estado, busca os dados e liga os eventos ao desenho e aos textos.
-import { estacaoApi } from "../api.js?v=20261030-7";
+import { estacaoApi } from "../api.js?v=20261223-7";
 import {
   MEASURES, buildForecast, buildHistory, forecastDays, formatMeasure, formatNumber, humidityText,
   iconFor, isNight, phraseFor, stationNow, summarize, windText,
 } from "./weather.js";
 import { loadReal, loadSimulated, loadStation } from "./source.js";
 import { readPreferences, savePreferences } from "./preferences.js";
+import { readChosenCity, saveChosenCity } from "./chosen-city.js";
 import { setupCityDialog } from "./city-dialog.js";
 import { Scene } from "./scene.js";
 import { View, routeOf, tabOf } from "./view.js";
@@ -23,7 +24,7 @@ const state = {
   tab: tabOf(location.pathname), measure: "temperature", range: "30d", activity: "run",
   forecastIndex: null, historyIndex: null, // null = agora / dia mais recente
   page: 0, saved: readPreferences(), draft: readPreferences(),
-  station: null, data: null, status: "loading",
+  place: readChosenCity(), station: null, data: null, status: "loading",
 };
 
 const view = new View(document.querySelector("#app"));
@@ -148,22 +149,24 @@ function renderTable() {
 
 // ---- dados ----
 
+/** Devolve true quando os dados na tela são os que acabaram de chegar. */
 async function load() {
   // uma busca por vez: quem pedir durante a busca recebe a mesma resposta
   loading ??= (async () => {
     const { mode } = state.saved;
     try {
-      const station = await loadStation().catch(error => { if (mode === "real") throw error; return state.station; });
+      const station = await loadStation(state.place).catch(error => { if (mode === "real") throw error; return state.station; });
       const data = mode === "simulado" ? loadSimulated(station) : await loadReal(station);
-      if (mode !== state.saved.mode) return;
+      if (mode !== state.saved.mode) return false;
       state.station = station; state.data = data; state.status = "ready";
+      return true;
     } catch (error) {
       // mantém na tela os últimos dados bons
       if (state.data) view.toast("Não foi possível atualizar. Mostrando os últimos dados.");
       else { state.status = "error"; state.error = error.message; }
+      return false;
     }
-    render();
-  })().finally(() => { loading = null; });
+  })().finally(() => { loading = null; render(); });
   return loading;
 }
 
@@ -177,28 +180,38 @@ function scheduleRefresh() {
   refreshTimer = setInterval(() => { if (!document.hidden) void load(); }, Number(state.saved.interval) * 1000);
 }
 
-async function changeCity(city, uf) {
-  const current = ++citySwitch; // se a pessoa escolher outra cidade no meio, esta troca para de insistir
-  view.toast(`Buscando os dados de ${city}…`);
-  try {
-    await estacaoApi.selecionar(city, uf);
-  } catch (error) { view.toast(error.message); return; }
-  await loading;
-  if (current !== citySwitch) return;
-  Object.assign(state, { forecastIndex: null, historyIndex: null, page: 0, data: null, status: "loading" });
-  render();
-  // o coletor percebe a cidade em alguns segundos; insiste até histórico e previsão chegarem atualizados.
-  // cidade já usada aparece na hora com o que está salvo, e os dias que faltam entram em seguida
-  const limit = Date.now() + CITY_TIMEOUT;
+/**
+ * O coletor percebe em alguns segundos que a cidade foi aberta; insiste até histórico e previsão chegarem atualizados.
+ * Cidade já usada aparece na hora com o que está salvo, e os dias que faltam entram em seguida.
+ */
+async function loadUntilSynced() {
+  const current = citySwitch, limit = Date.now() + CITY_TIMEOUT;
   do {
-    await load();
+    const loaded = await load();
     if (current !== citySwitch) return;
-    if (state.status === "error" || state.data?.synced) break;
-    if (!state.data?.hours.size) { state.status = "loading"; render(); }
+    if (!loaded || state.data.synced) break;
+    if (!state.data.hours.size) { state.status = "loading"; render(); }
     await wait(CITY_POLL);
     if (current !== citySwitch) return;
   } while (Date.now() < limit);
   if (state.status === "loading") { state.status = "ready"; render(); }
+}
+
+async function changeCity(city, uf) {
+  const current = ++citySwitch; // se a pessoa escolher outra cidade no meio, esta troca para de insistir
+  view.toast(`Buscando os dados de ${city}…`);
+  let station;
+  try {
+    station = await estacaoApi.selecionar(city, uf);
+  } catch (error) { view.toast(error.message); return; }
+  await loading;
+  if (current !== citySwitch) return;
+  const place = { city: station.cidade, uf: station.estado };
+  saveChosenCity(place); // só neste navegador
+  Object.assign(state, { place, forecastIndex: null, historyIndex: null, page: 0, data: null, status: "loading" });
+  render();
+  await loadUntilSynced();
+  if (current !== citySwitch) return;
   if (state.data?.hours.size) view.toast(`Agora mostrando ${city}.`);
 }
 
@@ -295,7 +308,7 @@ view.front.addEventListener("touchmove", event => {
 
 window.addEventListener("popstate", () => goTo(tabOf(location.pathname), false));
 window.addEventListener("resize", () => { dirty = true; });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) void load(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void loadUntilSynced(); });
 // o relógio anda sozinho, mesmo quando a atualização dos dados é mais espaçada
 setInterval(() => { if (state.data && !document.hidden) render(); }, 30_000);
 
@@ -316,4 +329,4 @@ function frame(time) {
 render();
 scheduleRefresh();
 requestAnimationFrame(frame);
-void load();
+void loadUntilSynced();

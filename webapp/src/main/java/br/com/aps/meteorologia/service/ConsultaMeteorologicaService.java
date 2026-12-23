@@ -1,7 +1,7 @@
 package br.com.aps.meteorologia.service;
 
 import br.com.aps.meteorologia.dao.ILeituraMeteorologicaDAO;
-import br.com.aps.meteorologia.dao.IEstacaoDAO;
+import br.com.aps.meteorologia.model.Estacao;
 import br.com.aps.meteorologia.model.LeituraMeteorologica;
 import br.com.aps.meteorologia.model.ModoOperacao;
 import org.springframework.stereotype.Service;
@@ -13,6 +13,7 @@ import java.util.Optional;
 
 /**
  * Caso de uso da consulta: valida os parâmetros e busca as leituras pelo DAO.
+ * As leituras são sempre da cidade pedida (sem cidade, a padrão).
  * Em todos os métodos, {@code modoOperacao == null} significa "todos os modos" (REAL e SIMULADO).
  */
 @Service
@@ -24,33 +25,28 @@ public class ConsultaMeteorologicaService {
     public static final Duration PERIODO_MAXIMO = Duration.ofDays(31);
 
     private final ILeituraMeteorologicaDAO leituraMeteorologicaDAO;
-    private final IEstacaoDAO estacaoDAO;
+    private final EstacoesEmUsoService estacoes;
 
-    public ConsultaMeteorologicaService(ILeituraMeteorologicaDAO leituraMeteorologicaDAO, IEstacaoDAO estacaoDAO) {
+    public ConsultaMeteorologicaService(ILeituraMeteorologicaDAO leituraMeteorologicaDAO, EstacoesEmUsoService estacoes) {
         this.leituraMeteorologicaDAO = leituraMeteorologicaDAO;
-        this.estacaoDAO = estacaoDAO;
+        this.estacoes = estacoes;
     }
 
-    public Optional<LeituraMeteorologica> buscarUltima(ModoOperacao modoOperacao) {
-        Long estacaoId = estacaoAtiva();
-        if (estacaoId != null) return filtrar(leituraMeteorologicaDAO.buscarUltimas(LIMITE_MAXIMO, modoOperacao), estacaoId).stream().reduce((a, b) -> b);
-        return leituraMeteorologicaDAO.buscarUltima(modoOperacao);
+    public Optional<LeituraMeteorologica> buscarUltima(String cidade, String estado, ModoOperacao modoOperacao) {
+        return leituraMeteorologicaDAO.buscarUltima(estacaoId(cidade, estado), modoOperacao);
     }
 
     /** Últimas leituras em ordem cronológica (da mais antiga para a mais recente). */
-    public List<LeituraMeteorologica> buscarUltimas(int limite, ModoOperacao modoOperacao) {
+    public List<LeituraMeteorologica> buscarUltimas(String cidade, String estado, int limite, ModoOperacao modoOperacao) {
         validarLimite(limite);
-        Long estacaoId = estacaoAtiva();
-        if (estacaoId == null) return leituraMeteorologicaDAO.buscarUltimas(limite, modoOperacao);
-        List<LeituraMeteorologica> filtradas = filtrar(leituraMeteorologicaDAO.buscarUltimas(LIMITE_MAXIMO, modoOperacao), estacaoId);
-        return filtradas.size() <= limite ? filtradas : filtradas.subList(filtradas.size() - limite, filtradas.size());
+        return leituraMeteorologicaDAO.buscarUltimas(estacaoId(cidade, estado), limite, modoOperacao);
     }
 
     /**
      * Leituras do período em ordem cronológica. O período não pode passar de {@link #PERIODO_MAXIMO}
      * e, se houver mais que {@code limite} leituras, são devolvidas as mais recentes do período.
      */
-    public List<LeituraMeteorologica> buscarPorPeriodo(LocalDateTime dataInicio, LocalDateTime dataFim,
+    public List<LeituraMeteorologica> buscarPorPeriodo(String cidade, String estado, LocalDateTime dataInicio, LocalDateTime dataFim,
                                                        ModoOperacao modoOperacao, int limite) {
         if (dataInicio == null || dataFim == null) {
             throw new IllegalArgumentException("Data de início e data de fim são obrigatórias");
@@ -62,12 +58,7 @@ public class ConsultaMeteorologicaService {
             throw new IllegalArgumentException("O período consultado não pode passar de " + PERIODO_MAXIMO.toDays() + " dias");
         }
         validarLimite(limite);
-        Long estacaoId = estacaoAtiva();
-        int limiteConsulta = estacaoId == null ? limite : LIMITE_MAXIMO;
-        List<LeituraMeteorologica> leituras = leituraMeteorologicaDAO.buscarPorPeriodo(
-                dataInicio, dataFim, modoOperacao, limiteConsulta);
-        List<LeituraMeteorologica> filtradas = estacaoId == null ? leituras : filtrar(leituras, estacaoId);
-        return filtradas.size() <= limite ? filtradas : filtradas.subList(filtradas.size() - limite, filtradas.size());
+        return leituraMeteorologicaDAO.buscarPorPeriodo(estacaoId(cidade, estado), dataInicio, dataFim, modoOperacao, limite);
     }
 
     public long contarTodas() {
@@ -80,12 +71,7 @@ public class ConsultaMeteorologicaService {
         }
     }
 
-    private Long estacaoAtiva() {
-        try { return estacaoDAO.buscarAtiva().map(e -> e.getId()).orElse(null); }
-        catch (RuntimeException ignorada) { return null; }
-    }
-
-    private static List<LeituraMeteorologica> filtrar(List<LeituraMeteorologica> leituras, Long estacaoId) {
-        return leituras.stream().filter(l -> estacaoId.equals(l.getEstacaoId())).toList();
+    private Long estacaoId(String cidade, String estado) {
+        return estacoes.localizar(cidade, estado).map(Estacao::getId).orElse(null);
     }
 }
