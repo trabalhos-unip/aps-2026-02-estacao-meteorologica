@@ -56,7 +56,10 @@ if [[ "$ATUALIZAR_COLETOR" == true ]]; then SERVICOS+=(collector); fi
 
 if ((${#SERVICOS[@]})); then
   echo "Construindo apenas: ${SERVICOS[*]}"
-  "${COMPOSE[@]}" build "${SERVICOS[@]}"
+  # Um por vez: dois Maven ao mesmo tempo esgotam a memória da VM de 1 GB.
+  for servico in "${SERVICOS[@]}"; do
+    "${COMPOSE[@]}" build "$servico"
+  done
   "${COMPOSE[@]}" up -d --no-deps "${SERVICOS[@]}"
 else
   echo "Nenhuma alteracao de codigo Java/front-end para reconstruir."
