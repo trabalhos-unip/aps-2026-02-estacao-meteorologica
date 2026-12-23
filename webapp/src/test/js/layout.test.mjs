@@ -13,7 +13,8 @@ test("celular e tablet em pé usam o desenho de celular; computador e tela deita
 
 test("no computador, o relógio continua com as medidas aprovadas", () => {
   const { dial, ruler } = screenLayout(1280, 820, { tab: "now", measure: "temperature" });
-  assert.deepEqual([dial.cx, dial.inner, dial.outer, ruler.y, ruler.step], [640, 195, 275, 758, 82]);
+  assert.deepEqual([dial.cx, dial.inner, dial.outer, ruler.y, ruler.step], [640, 184, 260, 758, 82]);
+  assert.ok(dial.cy - dial.outer - dial.labels[1] - 8 >= 88, "a 00h fica abaixo da barra de navegação");
 });
 
 test("no celular, o relógio cabe entre os dias, a régua e as bordas", () => {

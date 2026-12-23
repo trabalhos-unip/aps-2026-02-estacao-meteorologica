@@ -2,12 +2,14 @@
 import { isPhone, isRoomy, screenLayout, screenScale } from "./layout.js";
 import { ICONS } from "./activities/icons.js";
 
+// sol com nuvem, relógio que volta e engrenagem: Lucide Icons, licença ISC
 const TABS = [
-  ["now", "/", "Agora", "M12 7v5l3.5 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"],
+  ["now", "/", "Agora", "M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"],
   ["activities", "/atividades", "Atividades", ICONS.run],
-  ["history", "/historico", "Histórico", "M4 20V11M10 20V5M16 20v-7M22 20H2"],
-  ["settings", "/configuracoes", "Ajustes", "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5"],
+  ["history", "/historico", "Histórico", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2"],
+  ["settings", "/configuracoes", "Ajustes", "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6"],
 ];
+const PIN = "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5";
 const CANVAS_LABEL = {
   now: "Relógio de 24 horas. Toque, role, deslize ou use as setas para trocar a hora",
   activities: "Cena da atividade com régua de horas. Toque na régua, role, deslize ou use as setas para trocar a hora",
@@ -29,11 +31,14 @@ const TEMPLATE = `
 
   <header class="top">
     <strong class="brand">Meteora</strong>
-    <button type="button" class="ghost place" data-action="city" aria-haspopup="dialog"><span data-text="city">Carregando…</span><span data-text="uf"></span></button>
-    <nav class="dock" aria-label="Navegação">
-      <span class="dock-mark" aria-hidden="true"></span>
-      ${TABS.map(([id, route, label, path]) => `<a href="${route}" data-tab="${id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span></a>`).join("")}
-    </nav>
+    <div class="bar">
+      <span class="bar-glow" aria-hidden="true"></span>
+      <nav class="dock" aria-label="Navegação">
+        <span class="dock-mark" aria-hidden="true"></span>
+        ${TABS.map(([id, route, label, path]) => `<a href="${route}" data-tab="${id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span></a>`).join("")}
+      </nav>
+      <button type="button" class="place" data-action="city" aria-haspopup="dialog">${strokeIcon(PIN, 18)}<span class="place-name"><span data-text="city">Carregando…</span><span data-text="uf"></span></span></button>
+    </div>
   </header>
 
   <div class="center" data-show="data" role="status">
@@ -125,6 +130,11 @@ export class View {
     root.querySelectorAll("dialog").forEach(dialog => {
       dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
       dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    });
+    const bar = root.querySelector(".bar");
+    bar.addEventListener("pointermove", event => {
+      const box = bar.getBoundingClientRect();
+      bar.style.setProperty("--glow", `${(event.clientX - box.left) * bar.offsetWidth / box.width}px`);
     });
     this.fit();
     window.addEventListener("resize", () => this.fit());

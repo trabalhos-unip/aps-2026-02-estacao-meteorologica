@@ -13,10 +13,10 @@ export function screenScale(width, height) {
 }
 
 function desktopLayout(w, h) {
-  const center = { x: w / 2, y: h * .446 };
+  const center = { x: w / 2, y: h * .478 }; // deixa a 00h livre embaixo da barra de navegação
   return {
     phone: false, center,
-    dial: { cx: center.x, cy: center.y, inner: 195, outer: 275, scale: 1, labels: [38, 33], font: 15 },
+    dial: { cx: center.x, cy: center.y, inner: 184, outer: 260, scale: 1, labels: [38, 33], font: 15 },
     wind: { ...center, scale: 1, count: 950, fadeTop: null, fadeBottom: [h - 210, h - 140] },
     backdrop: { x: w * .68, y: h * .42, scale: 1 },
     ruler: { y: h - 62, step: 82, font: 14, visible: true },
