@@ -2,6 +2,8 @@ package br.com.aps.meteorologia.alerta;
 
 import br.com.aps.meteorologia.model.TipoAlerta;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /** Texto que aparece no celular. {@code marca} faz o aviso novo substituir o anterior do mesmo grupo. */
@@ -16,8 +18,22 @@ public record MensagemAlerta(String titulo, String texto, String marca) {
         return new MensagemAlerta(nomear(principal.tipo()) + " em " + cidade, texto, marca);
     }
 
-    static MensagemAlerta criarTeste() {
-        return new MensagemAlerta("Aviso de teste do Meteora", "Deu certo: os alertas do tempo chegam neste aparelho.", "teste");
+    /** O mesmo texto do alerta de verdade, com valores de exemplo. A marca própria não apaga um alerta real da tela. */
+    static MensagemAlerta criarTeste(String cidade, Collection<TipoAlerta> tipos, LocalDateTime agora) {
+        MensagemAlerta mensagem = criar(cidade, tipos.stream().sorted().map(tipo -> exemplificar(tipo, agora)).toList());
+        return new MensagemAlerta(mensagem.titulo(), mensagem.texto(), "teste");
+    }
+
+    private static AlertaPrevisto exemplificar(TipoAlerta tipo, LocalDateTime agora) {
+        LocalDateTime logo = agora.plusHours(1);
+        return switch (tipo) {
+            case TEMPESTADE -> new AlertaPrevisto(tipo, logo, 95);
+            case CHUVA_FORTE -> new AlertaPrevisto(tipo, logo, 25);
+            case VENTO_FORTE -> new AlertaPrevisto(tipo, logo, 70);
+            case CALOR_FORTE -> new AlertaPrevisto(tipo, agora.withHour(13), 42);
+            case FRIO_FORTE -> new AlertaPrevisto(tipo, agora.withHour(5), 6);
+            case AR_SECO -> new AlertaPrevisto(tipo, agora.withHour(14), 18);
+        };
     }
 
     private static String nomear(TipoAlerta tipo) {

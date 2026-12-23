@@ -18,6 +18,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Confere a previsão das cidades com aparelhos inscritos e envia os alertas que ela justifica.
@@ -60,14 +63,21 @@ public class AlertaService {
         }
     }
 
-    /** Avisos de teste pedidos em Ajustes. Vão só para o aparelho que pediu e não contam como alerta enviado. */
+    /** Avisos de teste pedidos em Ajustes: o texto real dos tipos marcados, com valores de exemplo. Vão só para o aparelho que pediu e não contam como alerta enviado. */
     @Scheduled(fixedDelayString = "${alerta.teste-ms}", initialDelayString = "${alerta.teste-ms}")
     public void enviarTestes() {
         if (!envio.disponivel()) return;
         try {
-            for (InscricaoAlerta inscricao : alertas.retirarTestesPendentes(relogio.instant().minus(VALIDADE_DO_TESTE))) {
+            List<InscricaoAlerta> pedidos = alertas.retirarTestesPendentes(relogio.instant().minus(VALIDADE_DO_TESTE));
+            if (pedidos.isEmpty()) return;
+            Map<Long, Estacao> estacoes = alertas.buscarEstacoesComInscricao().stream()
+                    .collect(Collectors.toMap(Estacao::getId, Function.identity()));
+            for (InscricaoAlerta inscricao : pedidos) {
+                Estacao estacao = estacoes.get(inscricao.getEstacaoId());
+                if (estacao == null) continue; // desligou os alertas depois do toque
+                MensagemAlerta exemplo = MensagemAlerta.criarTeste(estacao.getCidade(), inscricao.getTipos(), calcularHoraLocal(estacao, relogio.instant()));
                 LOG.info("Aviso de teste para a inscrição {}: {}", inscricao.getId(),
-                        entregar(inscricao, MensagemAlerta.criarTeste(), true) ? "entregue" : "não entregue");
+                        entregar(inscricao, exemplo, true) ? "entregue" : "não entregue");
             }
         } catch (RuntimeException erro) {
             LOG.warn("Avisos de teste ignorados: {}", erro.getMessage());
@@ -78,13 +88,16 @@ public class AlertaService {
         Instant agora = relogio.instant();
         agenda.adiar(estacao.getId(), agora); // só vale o prazo normal se tudo abaixo der certo
         try {
-            LocalDateTime horaLocal = LocalDateTime.ofInstant(agora, ZoneId.of(estacao.getFusoHorario()));
-            List<AlertaPrevisto> previstos = RegrasAlerta.avaliar(fonte.buscarPrevisaoAlerta(estacao), horaLocal);
+            List<AlertaPrevisto> previstos = RegrasAlerta.avaliar(fonte.buscarPrevisaoAlerta(estacao), calcularHoraLocal(estacao, agora));
             if (!previstos.isEmpty()) avisar(estacao, previstos, agora);
             agenda.concluir(estacao.getId(), agora);
         } catch (FonteMeteorologicaException erro) {
             LOG.warn("Alertas de {} ignorados — falha na API: {}", estacao.getCidade(), erro.getMessage());
         }
+    }
+
+    private static LocalDateTime calcularHoraLocal(Estacao estacao, Instant agora) {
+        return LocalDateTime.ofInstant(agora, ZoneId.of(estacao.getFusoHorario()));
     }
 
     private void avisar(Estacao estacao, List<AlertaPrevisto> previstos, Instant agora) {

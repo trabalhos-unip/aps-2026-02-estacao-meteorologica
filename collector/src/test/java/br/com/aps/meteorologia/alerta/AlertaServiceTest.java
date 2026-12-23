@@ -110,13 +110,16 @@ class AlertaServiceTest {
 
     @Test
     void avisoDeTesteVaiSoParaQuemPediuENaoContaComoAlerta() {
-        InscricaoAlerta pediu = aparelho("a", TipoAlerta.FRIO_FORTE), vencida = aparelho("vencida", TipoAlerta.TEMPESTADE);
+        InscricaoAlerta pediu = aparelho("a", TipoAlerta.AR_SECO), vencida = aparelho("vencida", TipoAlerta.TEMPESTADE);
+        pediu.setEstacaoId(1L);
+        vencida.setEstacaoId(1L);
         when(dao.retirarTestesPendentes(AGORA.minus(Duration.ofMinutes(5)))).thenReturn(List.of(vencida, pediu));
         when(envio.enviar(eq(vencida), any(), anyBoolean())).thenReturn(EnvioAlerta.Resultado.VENCIDA);
 
         servico.enviarTestes();
 
-        verify(envio).enviar(eq(pediu), argThat(aviso -> aviso.titulo().equals("Aviso de teste do Meteora")), eq(true));
+        verify(envio).enviar(eq(pediu), eq(new MensagemAlerta("Ar muito seco hoje em Sorocaba",
+                "Umidade mínima de 18%, baixa a partir das 14h. Beba água e evite exercício na rua.", "teste")), eq(true));
         verify(dao).removerInscricao("vencida");
         verify(dao, never()).reservarEnvio(any(), any(), any(), any());
         verifyNoInteractions(fonte);
