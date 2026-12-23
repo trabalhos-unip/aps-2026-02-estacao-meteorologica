@@ -72,6 +72,15 @@ export function fromReading(reading) {
   return { ...fromHourlySummary({ ...reading, dataHora: moment }), moment };
 }
 
+const SYNC_MAX_AGE = 6 * 36e5; // o coletor renova a cidade ativa a cada seis horas
+
+/** Diz se o coletor já gravou a série desta cidade: histórico e previsão, os dois atualizados há pouco. */
+export function isSynced(history, forecast, instant = new Date()) {
+  // atualizadoEm é o relógio do servidor, sempre no horário de São Paulo
+  const now = stationNow("America/Sao_Paulo", instant), current = Date.parse(`${now.date}T${pad(now.clock)}:${pad(now.minute)}:00Z`);
+  return [history, forecast].every(list => list.some(({ atualizadoEm }) => atualizadoEm && current - Date.parse(`${atualizadoEm.slice(0, 16)}:00Z`) < SYNC_MAX_AGE));
+}
+
 /** Junta séries por hora. A última lista tem prioridade, mas um campo vazio nunca apaga um valor. */
 export function mergeHours(...lists) {
   const hours = new Map();

@@ -87,3 +87,13 @@ test("fase da lua confere com a lua cheia de 24 de dezembro de 2026", () => {
   const phase = weather.moonPhase("2026-12-09", 12);
   assert.ok(phase < .04 || phase > .96);
 });
+
+test("cidade só está pronta com histórico e previsão atualizados há menos de seis horas", () => {
+  const instant = new Date("2026-12-23T17:00:00Z"); // 14h em São Paulo
+  const recent = [{ atualizadoEm: "2026-12-23T13:59:58.123" }], old = [{ atualizadoEm: "2026-12-20T10:00:00" }];
+  assert.equal(weather.isSynced(recent, recent, instant), true);
+  assert.equal(weather.isSynced(recent, [], instant), false);
+  assert.equal(weather.isSynced([], recent, instant), false);
+  assert.equal(weather.isSynced(old, recent, instant), false);
+  assert.equal(weather.isSynced([...old, ...recent], recent, instant), true); // dias antigos guardados não atrapalham
+});

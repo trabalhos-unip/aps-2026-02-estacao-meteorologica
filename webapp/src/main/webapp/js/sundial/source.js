@@ -1,6 +1,6 @@
 // De onde vêm os dados: API da estação (real) ou exemplo gerado no navegador (simulado).
 import { estacaoApi, leiturasApi, resumosHorariosApi } from "../api.js?v=20261030-7";
-import { FORECAST_DAYS, addDays, fromHourlySummary, fromReading, hourKey, mergeHours, stationNow } from "./weather.js";
+import { FORECAST_DAYS, addDays, fromHourlySummary, fromReading, hourKey, isSynced, mergeHours, stationNow } from "./weather.js";
 
 const HISTORY_DAYS = 30;
 
@@ -31,6 +31,7 @@ export async function loadReal(station) {
   return {
     hours: mergeHours(readings.map(fromReading), history.map(fromHourlySummary), forecast.map(fromHourlySummary)),
     reading: fromReading(latest),
+    synced: isSynced(history, forecast),
   };
 }
 
@@ -53,5 +54,5 @@ export function loadSimulated(station) {
       });
     }
   }
-  return { hours: mergeHours(hours), reading: null };
+  return { hours: mergeHours(hours), reading: null, synced: true };
 }

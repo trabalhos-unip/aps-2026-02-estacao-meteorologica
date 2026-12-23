@@ -15,7 +15,7 @@ const ICONS = "/img/sundial";
 const ROWS = 8;
 const SCROLL_STEP = 80;
 const SWIPE_STEP = 26;
-const CITY_TIMEOUT = 30_000;
+const CITY_TIMEOUT = 30_000, CITY_POLL = 1000;
 const PERIOD = { "24h": "nas últimas 24 horas", "7d": "nos últimos 7 dias", "30d": "nos últimos 30 dias" };
 const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
@@ -27,7 +27,7 @@ const state = {
 };
 
 const view = new View(document.querySelector("#app"));
-let model = null, dirty = true, refreshTimer = 0, loading = null;
+let model = null, dirty = true, refreshTimer = 0, loading = null, citySwitch = 0;
 const scene = new Scene(view.front, view.back, {
   moonUrl: `${ICONS}/moon.webp`, sunUrl: `${ICONS}/sun.webp`, rainUrl: "/video/rain.mp4", onShadow: (x, y) => view.shadow(x, y), onReady: () => { dirty = true; },
 });
@@ -178,20 +178,25 @@ function scheduleRefresh() {
 }
 
 async function changeCity(city, uf) {
+  const current = ++citySwitch; // se a pessoa escolher outra cidade no meio, esta troca para de insistir
   view.toast(`Buscando os dados de ${city}…`);
   try {
     await estacaoApi.selecionar(city, uf);
   } catch (error) { view.toast(error.message); return; }
   await loading;
+  if (current !== citySwitch) return;
   Object.assign(state, { forecastIndex: null, historyIndex: null, page: 0, data: null, status: "loading" });
   render();
-  // o coletor percebe a cidade nova em alguns segundos; insiste até a série chegar
+  // o coletor percebe a cidade em alguns segundos; insiste até histórico e previsão chegarem atualizados.
+  // cidade já usada aparece na hora com o que está salvo, e os dias que faltam entram em seguida
   const limit = Date.now() + CITY_TIMEOUT;
   do {
     await load();
-    if (state.status === "error" || state.data?.hours.size) break;
-    state.status = "loading"; render();
-    await wait(2000);
+    if (current !== citySwitch) return;
+    if (state.status === "error" || state.data?.synced) break;
+    if (!state.data?.hours.size) { state.status = "loading"; render(); }
+    await wait(CITY_POLL);
+    if (current !== citySwitch) return;
   } while (Date.now() < limit);
   if (state.status === "loading") { state.status = "ready"; render(); }
   if (state.data?.hours.size) view.toast(`Agora mostrando ${city}.`);
