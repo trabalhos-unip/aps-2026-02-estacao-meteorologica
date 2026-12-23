@@ -220,7 +220,7 @@ function goTo(tab, push = true) {
   render();
 }
 
-const openCities = setupCityDialog(view.cities, changeCity);
+const openCities = setupCityDialog(view.cities, changeCity, () => state.station && { city: state.station.city, uf: state.station.state });
 const actions = {
   city: openCities,
   now: () => { state.forecastIndex = null; render(); },

@@ -9,6 +9,7 @@ const TABS = [
   ["history", "/historico", "Histórico", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2"],
   ["settings", "/configuracoes", "Ajustes", "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6"],
 ];
+const SEARCH = "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l4.5 4.5";
 const PIN = "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5";
 const CANVAS_LABEL = {
   now: "Relógio de 24 horas. Toque, role, deslize ou use as setas para trocar a hora",
@@ -111,11 +112,10 @@ const TEMPLATE = `
     <div class="row end"><span class="muted" data-text="page"></span><button type="button" class="ghost" data-page="-1">Anterior</button><button type="button" class="ghost" data-page="1">Próxima</button></div>
   </dialog>
 
-  <dialog class="panel cities" aria-labelledby="cities-title">
-    <div class="row spread"><h2 id="cities-title">Trocar cidade</h2><button type="button" class="ghost" data-close>Fechar</button></div>
-    <input type="search" aria-label="Buscar cidade brasileira" placeholder="Buscar cidade" autocomplete="off">
-    <p class="muted hint" role="status">Digite ao menos 2 letras.</p>
-    <div class="options"></div>
+  <dialog class="cities" aria-label="Trocar cidade">
+    <label class="city-search">${strokeIcon(SEARCH, 18)}<input type="text" role="combobox" aria-label="Buscar cidade brasileira" aria-autocomplete="list" aria-expanded="true" aria-controls="city-options" placeholder="Buscar cidade" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
+    <p class="muted hint" role="status"></p>
+    <div class="options"><span class="option-mark" aria-hidden="true"></span><div class="option-rows" id="city-options" role="listbox" aria-label="Cidades"></div></div>
   </dialog>`;
 
 export class View {
@@ -128,7 +128,7 @@ export class View {
     this.cities = root.querySelector(".cities");
     this.toastBox = root.querySelector(".toast");
     root.querySelectorAll("dialog").forEach(dialog => {
-      dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+      dialog.querySelector("[data-close]")?.addEventListener("click", () => dialog.close());
       dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
     });
     const bar = root.querySelector(".bar");
