@@ -158,9 +158,10 @@ button:disabled { opacity: .4; cursor: default; }
 .city-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; }
 .city-search input::placeholder { color: var(--muted); opacity: 1; }
 .cities .hint { padding: 8px 16px 14px; font-size: 14px; }
-.options { position: relative; max-height: 273px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); overflow: hidden auto; scrollbar-width: none; }
+.options { position: relative; max-height: 321px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); overflow: hidden auto; scrollbar-width: none; }
 .options::-webkit-scrollbar { display: none; }
 .option-rows { position: relative; }
+.option-title { padding: 8px 16px 4px; font-size: 14px; }
 .option { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; padding: 0 16px; border-radius: 16px; cursor: pointer; transition: color .2s; }
 .option > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .option b { font-weight: 600; }

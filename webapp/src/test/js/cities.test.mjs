@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readRecent, saveRecent, splitMatch, toCities, withRecent } from "../../main/webapp/js/sundial/cities.js";
+import { CAPITALS, readRecent, recentFirst, recentOptions, saveRecent, splitMatch, toCities, withRecent } from "../../main/webapp/js/sundial/cities.js";
 
 const city = (name, uf) => ({ city: name, uf });
 
@@ -15,10 +15,27 @@ test("a busca mostra só cidades com estado e não repete a mesma cidade", () =>
   assert.deepEqual(toCities(found), [city("Bonito", "MS"), city("Bonito", "PE")]);
 });
 
-test("a cidade atual vai para o começo das últimas, sem repetir e com no máximo cinco", () => {
+test("a cidade atual vai para o começo das últimas, sem repetir", () => {
   const recent = ["A", "B", "C", "D", "E"].map(name => city(name, "SP"));
-  assert.deepEqual(withRecent(recent, city("C", "SP")).map(item => item.city), ["C", "A", "B", "D", "E"]);
-  assert.deepEqual(withRecent(recent, city("A", "RJ")).map(item => item.city + item.uf), ["ARJ", "ASP", "BSP", "CSP", "DSP"]);
+  assert.deepEqual(withRecent(recent, city("C", "SP")).map(item => item.city), ["C", "A", "B", "D"]);
+  assert.deepEqual(withRecent(recent, city("A", "RJ")).map(item => item.city + item.uf), ["ARJ", "ASP", "BSP", "CSP"]);
+});
+
+test("a lista oferece no máximo três recentes e nunca a cidade que já está na tela", () => {
+  const recent = ["A", "B", "C", "D"].map(name => city(name, "SP"));
+  assert.deepEqual(recentOptions(recent, city("A", "SP")).map(item => item.city), ["B", "C", "D"]);
+  assert.deepEqual(recentOptions(recent, null).map(item => item.city), ["A", "B", "C"]);
+  assert.deepEqual(recentOptions([city("A", "SP")], city("A", "SP")), []);
+});
+
+test("na busca, a cidade recente sobe para o começo e as outras continuam na lista", () => {
+  const found = [city("Campinas", "SP"), city("Campo Grande", "MS"), city("Campos", "RJ")];
+  assert.deepEqual(recentFirst([city("Natal", "RN"), city("Campo Grande", "MS")], found).map(item => item.city), ["Campo Grande", "Campinas", "Campos"]);
+});
+
+test("a lista inicial tem uma capital por estado", () => {
+  assert.equal(CAPITALS.length, 27);
+  assert.equal(new Set(CAPITALS.map(({ uf }) => uf)).size, 27);
 });
 
 test("o trecho digitado é destacado mesmo sem acento e no meio do nome", () => {
