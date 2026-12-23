@@ -13,7 +13,7 @@
         <property name="hibernate.connection.driver_class">com.mysql.cj.jdbc.Driver</property>
         <property name="hibernate.connection.pool_size">5</property>
 
-        <!-- validate: confere se o schema criado por database/schema.sql está compatível, sem alterá-lo. -->
+        <!-- validate: confere se o schema criado por database/schema.sql e pelas migrations do Flyway está compatível, sem alterá-lo. -->
         <property name="hibernate.hbm2ddl.auto">validate</property>
         <property name="hibernate.show_sql">false</property>
 
@@ -22,5 +22,7 @@
         <mapping class="br.com.aps.meteorologia.model.LogColeta"/>
         <mapping class="br.com.aps.meteorologia.model.ResumoDiarioMeteorologico"/>
         <mapping class="br.com.aps.meteorologia.model.ResumoHorarioMeteorologico"/>
+        <mapping class="br.com.aps.meteorologia.model.InscricaoAlerta"/>
+        <mapping class="br.com.aps.meteorologia.model.AlertaEnviado"/>
     </session-factory>
 </hibernate-configuration>

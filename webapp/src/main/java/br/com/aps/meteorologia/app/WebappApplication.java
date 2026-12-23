@@ -2,10 +2,12 @@ package br.com.aps.meteorologia.app;
 
 import br.com.aps.meteorologia.config.HibernateUtil;
 import br.com.aps.meteorologia.controller.LeituraMeteorologicaServlet;
+import br.com.aps.meteorologia.dao.IAlertaDAO;
 import br.com.aps.meteorologia.dao.ILeituraMeteorologicaDAO;
 import br.com.aps.meteorologia.dao.IEstacaoDAO;
 import br.com.aps.meteorologia.dao.ResumoDiarioMeteorologicoDAO;
 import br.com.aps.meteorologia.dao.ResumoHorarioMeteorologicoDAO;
+import br.com.aps.meteorologia.dao.impl.AlertaDAOHibernate;
 import br.com.aps.meteorologia.dao.impl.EstacaoDAOHibernate;
 import br.com.aps.meteorologia.dao.impl.LeituraMeteorologicaDAOHibernate;
 import br.com.aps.meteorologia.dao.impl.ResumoDiarioMeteorologicoDAOHibernate;
@@ -42,6 +44,7 @@ public class WebappApplication {
         return new LeituraMeteorologicaDAOHibernate();
     }
 
+    @Bean public IAlertaDAO alertaDAO() { return new AlertaDAOHibernate(); }
     @Bean public IEstacaoDAO estacaoDAO() { return new EstacaoDAOHibernate(); }
     @Bean public ResumoDiarioMeteorologicoDAO resumoDiarioMeteorologicoDAO() { return new ResumoDiarioMeteorologicoDAOHibernate(); }
     @Bean public ResumoHorarioMeteorologicoDAO resumoHorarioMeteorologicoDAO() { return new ResumoHorarioMeteorologicoDAOHibernate(); }

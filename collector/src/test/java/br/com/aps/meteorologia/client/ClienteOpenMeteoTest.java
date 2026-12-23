@@ -135,4 +135,22 @@ class ClienteOpenMeteoTest {
 
         assertThatThrownBy(cliente::obterDadosAtuais).isInstanceOf(FonteMeteorologicaException.class);
     }
+
+    @Test
+    void previsaoDosAlertasTrazRajadaESensacaoEAceitaValorAusente() throws IOException {
+        ClienteOpenMeteo cliente = criarClienteComResposta(200, """
+                {"hourly":{"time":["2026-12-23T15:00","2026-12-23T16:00"],"precipitation":[0.0,24.5],"weather_code":[3,95],
+                "wind_gusts_10m":[30.1,null],"apparent_temperature":[33.0,31.0],"temperature_2m":[30.0,28.0]}}
+                """);
+
+        var horas = cliente.buscarPrevisaoAlerta(new br.com.aps.meteorologia.model.Estacao() {{ setLatitude(-23.5); setLongitude(-47.4); }});
+
+        assertThat(horas).hasSize(2);
+        assertThat(horas.get(0).rajadaVento()).isEqualTo(30.1);
+        assertThat(horas.get(1).hora()).isEqualTo("2026-12-23T16:00");
+        assertThat(horas.get(1).precipitacao()).isEqualTo(24.5);
+        assertThat(horas.get(1).codigoClima()).isEqualTo(95);
+        assertThat(horas.get(1).rajadaVento()).isNull();
+        assertThat(horas.get(1).umidadeRelativa()).isNull();
+    }
 }

@@ -1,5 +1,5 @@
 // Menu de trocar cidade: busca cidades brasileiras e mostra as últimas usadas. Quem escolhe o que fazer com a cidade é quem chama.
-import { estacaoApi } from "../api.js?v=20261223-7";
+import { estacaoApi } from "../api.js?v=20261223-9";
 import { CAPITALS, readRecent, recentFirst, recentOptions, saveRecent, splitMatch, toCities, withRecent, without } from "./cities.js";
 
 const DELAY = 220;

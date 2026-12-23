@@ -1,5 +1,6 @@
 // Textos e botões por cima do desenho. A estrutura nasce uma vez; depois só o conteúdo muda.
 import { isPhone, isRoomy, screenLayout, screenScale } from "./layout.js";
+import { ALERT_KINDS } from "./alerts.js";
 import { ICONS } from "./activities/icons.js";
 
 // sol com nuvem, relógio que volta e engrenagem: Lucide Icons, licença ISC
@@ -94,6 +95,12 @@ const TEMPLATE = `
       ${field("Atualizar a tela a cada", chips("interval", "Atualizar a tela a cada", [["10", "10 s"], ["60", "1 min"], ["300", "5 min"], ["900", "15 min"], ["1800", "30 min"]]))}
       ${field("Origem dos dados", chips("mode", "Origem dos dados", [["real", "Real (API)"], ["simulado", "Simulado"]]))}
       ${field("Aparência", chips("theme", "Aparência", [["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]]))}
+      <div data-show="alerts" hidden>
+        <p class="muted field-label">Alertas do tempo</p>
+        <div data-show="alertsOn">${chips("alertKind", "Tipos de alerta", ALERT_KINDS)}<button type="button" class="ghost" data-action="alertsOff">Desligar alertas</button></div>
+        <button type="button" class="ghost" data-action="alertsOn" data-show="alertsOff">Ligar alertas</button>
+        <p class="muted" data-show="alertsBlocked">Bloqueados neste aparelho. Libere as notificações do Meteora nos ajustes do navegador.</p>
+      </div>
       <div data-show="install" hidden><p class="muted field-label">Aplicativo</p><button type="button" class="ghost" data-action="install">Instalar Meteora</button></div>
     </div>
     <button type="button" class="primary" data-action="save">Salvar ajustes</button>
@@ -217,6 +224,11 @@ export class View {
 
   enable(flags) {
     for (const [name, enabled] of Object.entries(flags)) this.root.querySelector(`[data-action="${name}"]`).disabled = !enabled;
+  }
+
+  /** Como choose, mas com vários botões marcados ao mesmo tempo. */
+  mark(name, values) {
+    this.root.querySelectorAll(`[data-chips="${name}"] button`).forEach(button => button.setAttribute("aria-pressed", String(values.includes(button.dataset.value))));
   }
 
   choose(name, value) {

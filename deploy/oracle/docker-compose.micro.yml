@@ -17,7 +17,8 @@ services:
 
   collector:
     environment:
-      JAVA_TOOL_OPTIONS: -Xms32m -Xmx192m -XX:MaxMetaspaceSize=96m -Dhibernate.connection.pool_size=4
+      # O coletor usa cerca de 40 MB de heap; só o compilador C1 poupa memória e basta para este trabalho.
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx144m -XX:TieredStopAtLevel=1 -XX:MaxMetaspaceSize=96m -Dhibernate.connection.pool_size=4
     mem_limit: 260m
 
   caddy:

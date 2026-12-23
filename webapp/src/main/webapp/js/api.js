@@ -33,6 +33,19 @@ export const resumosHorariosApi = {
   buscarPrevisoes: (inicio, fim, place) => request(`/previsoes?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}${cityQuery(place)}`, "/api/resumos-horarios"),
 };
 
+async function send(method, path, content) {
+  const response = await fetch(path, { method, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(content) });
+  if (response.ok) return;
+  const body = await response.json().catch(() => null);
+  throw new Error(body?.erro || "Não foi possível mudar os alertas. Tente de novo.");
+}
+
+export const alertasApi = {
+  configuracao: () => request("/configuracao", "/api/v1/alertas"),
+  inscrever: inscricao => send("PUT", "/api/v1/alertas/inscricao", inscricao),
+  cancelar: endpoint => send("DELETE", "/api/v1/alertas/inscricao", { endpoint }),
+};
+
 export const estacaoApi = {
   ativa: place => request(`/api/estacao${cityQuery(place, "?")}`, ""),
   sugestoes: (termo, estado = "") => request(

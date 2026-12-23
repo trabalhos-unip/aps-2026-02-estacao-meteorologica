@@ -29,6 +29,9 @@ public final class HibernateUtil {
                 configuration.setProperty("hibernate.connection.username", Configuracao.obterUsuarioBanco());
                 configuration.setProperty("hibernate.connection.password", Configuracao.obterSenhaBanco());
                 aplicarSobrescritas(configuration);
+                MigracaoBanco.aplicar(configuration.getProperty("hibernate.connection.url"),
+                        configuration.getProperty("hibernate.connection.username"),
+                        configuration.getProperty("hibernate.connection.password"));
                 sessionFactory = configuration.buildSessionFactory();
             } catch (RuntimeException e) {
                 throw new PersistenciaException("Não foi possível conectar ao banco de dados: " + e.getMessage(), e);

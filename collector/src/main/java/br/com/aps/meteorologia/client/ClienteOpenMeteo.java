@@ -1,5 +1,8 @@
 package br.com.aps.meteorologia.client;
 
+import br.com.aps.meteorologia.alerta.FontePrevisaoAlerta;
+import br.com.aps.meteorologia.alerta.HoraPrevista;
+import br.com.aps.meteorologia.model.Estacao;
 import br.com.aps.meteorologia.model.LeituraMeteorologica;
 import br.com.aps.meteorologia.model.ModoOperacao;
 import br.com.aps.meteorologia.model.TipoErroColeta;
@@ -18,18 +21,25 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Locale;
 
 /** Fonte real de dados meteorológicos obtidos pela Forecast API da Open-Meteo. */
 @Component
 @ConditionalOnProperty(name = "coleta.modo", havingValue = "REAL", matchIfMissing = true)
-public class ClienteOpenMeteo implements IFonteMeteorologica {
+public class ClienteOpenMeteo implements IFonteMeteorologica, FontePrevisaoAlerta {
 
     static final String VARIAVEIS_METEOROLOGICAS =
             "temperature_2m,relative_humidity_2m,precipitation,rain,wind_speed_10m,weather_code,"
                     + "apparent_temperature,surface_pressure,wind_direction_10m,wind_gusts_10m,cloud_cover";
     /** A probabilidade existe apenas na série horária; não é uma variável de condição atual. */
     static final String VARIAVEIS_HORARIAS = VARIAVEIS_METEOROLOGICAS + ",precipitation_probability";
+
+    /** Só o que decide os alertas: até 10 variáveis e duas semanas contam como uma única consulta na cota gratuita. */
+    static final String VARIAVEIS_ALERTA =
+            "precipitation,weather_code,wind_gusts_10m,apparent_temperature,temperature_2m,relative_humidity_2m";
+    private static final int DIAS_ALERTA = 2;
 
     private final ObjectMapper conversorJson;
     private final HttpClient clienteHttp;
@@ -100,6 +110,21 @@ public class ClienteOpenMeteo implements IFonteMeteorologica {
             return resposta;
         } catch (JsonProcessingException erro) {
             throw new FonteMeteorologicaException("Resposta da Open-Meteo não é um JSON válido", TipoErroColeta.RESPOSTA_INVALIDA, erro);
+        }
+    }
+
+    @Override
+    public List<HoraPrevista> buscarPrevisaoAlerta(Estacao estacao) {
+        String corpo = enviarCorpo(criarEnderecoHorario(VARIAVEIS_ALERTA, 0, DIAS_ALERTA,
+                estacao.getLatitude(), estacao.getLongitude(), estacao.getFusoHorario()));
+        try {
+            RespostaPrevisaoAlerta resposta = conversorJson.readValue(corpo, RespostaPrevisaoAlerta.class);
+            if (resposta == null || resposta.hourly() == null || resposta.hourly().time() == null) {
+                throw new FonteMeteorologicaException("Resposta da Open-Meteo sem a previsão dos alertas", TipoErroColeta.RESPOSTA_INVALIDA);
+            }
+            return resposta.hourly().paraHoras();
+        } catch (JsonProcessingException | DateTimeParseException erro) {
+            throw new FonteMeteorologicaException("Previsão dos alertas em formato inesperado", TipoErroColeta.RESPOSTA_INVALIDA, erro);
         }
     }
 
@@ -177,9 +202,13 @@ public class ClienteOpenMeteo implements IFonteMeteorologica {
     }
 
     private URI criarEnderecoSerie(int diasPassados, int diasPrevisao, double latitude, double longitude, String fusoHorario) {
+        return criarEnderecoHorario(VARIAVEIS_HORARIAS, diasPassados, diasPrevisao, latitude, longitude, fusoHorario);
+    }
+
+    private URI criarEnderecoHorario(String variaveis, int diasPassados, int diasPrevisao, double latitude, double longitude, String fusoHorario) {
         return URI.create(String.format(Locale.ROOT,
                 "%s?latitude=%.4f&longitude=%.4f&hourly=%s&past_days=%d&forecast_days=%d&timezone=%s",
-                urlBase, latitude, longitude, VARIAVEIS_HORARIAS, diasPassados, diasPrevisao,
+                urlBase, latitude, longitude, variaveis, diasPassados, diasPrevisao,
                 URLEncoder.encode(fusoHorario, StandardCharsets.UTF_8)));
     }
 }

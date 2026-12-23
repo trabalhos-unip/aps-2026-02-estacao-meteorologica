@@ -1,5 +1,5 @@
 // Ponto de entrada: guarda o estado, busca os dados e liga os eventos ao desenho e aos textos.
-import { estacaoApi } from "../api.js?v=20261223-7";
+import { alertasApi, estacaoApi } from "../api.js?v=20261223-9";
 import {
   MEASURES, buildForecast, buildHistory, forecastDays, formatMeasure, formatNumber, humidityText,
   iconFor, isNight, phraseFor, stationNow, summarize, windText,
@@ -9,6 +9,7 @@ import { readPreferences, savePreferences } from "./preferences.js";
 import { readChosenCity, saveChosenCity } from "./chosen-city.js";
 import { setupCityDialog } from "./city-dialog.js";
 import { setupInstall } from "./install.js";
+import { setupAlerts } from "./alerts.js";
 import { Scene } from "./scene.js";
 import { View, routeOf, tabOf } from "./view.js";
 import { ACTIVITIES, bestWindow, describe, gauges, toSample, windowText } from "./activities/rules.js";
@@ -37,6 +38,14 @@ const scene = new Scene(view.front, view.back, {
 const install = setupInstall({
   onChange: () => render(),
   onInstalled: () => view.toast("Meteora instalado"),
+  showGuide: () => view.guide.showModal(),
+});
+
+const alerts = setupAlerts({
+  api: alertasApi,
+  getPlace: () => state.station && { city: state.station.city, uf: state.station.state },
+  onChange: () => render(),
+  notify: message => view.toast(message),
   showGuide: () => view.guide.showModal(),
 });
 
@@ -86,7 +95,7 @@ function render() {
   view.place();
   view.theme(isDark(item));
   view.show({
-    data: ready && !settings && !activities, now: ready && now, activities: ready && activities, history, settings, install: install.available,
+    data: ready && !settings && !activities, now: ready && now, activities: ready && activities, history, settings, install: install.available, ...alertFlags(),
     away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), credit: ready && now && measure !== "wind",
     empty: !ready && !settings, canRetry: state.status !== "loading",
   });
@@ -99,6 +108,7 @@ function render() {
   });
   for (const name of ["interval", "mode", "theme"]) view.choose(name, state.draft[name]);
   view.choose("range", state.range);
+  view.mark("alertKind", alerts.kinds);
   const { title, field, unit, digits } = MEASURES[measure];
   view.text({ historyTitle: `${title} ${PERIOD[state.range]}` });
   if (!ready) { view.text({ spread: "" }); return; }
@@ -119,6 +129,11 @@ function render() {
     const { average, min, max } = summarize(model.history, measure);
     view.text({ average: formatMeasure(average, measure), spread: average === null ? "" : `De ${formatMeasure(min, measure)} a ${formatMeasure(max, measure)}` });
   }
+}
+
+function alertFlags() {
+  const { status } = alerts;
+  return { alerts: status !== null, alertsOn: status === "on", alertsOff: status === "off" || status === "guide", alertsBlocked: status === "blocked" };
 }
 
 function renderActivities(item) {
@@ -219,6 +234,7 @@ async function changeCity(city, uf) {
   render();
   await loadUntilSynced();
   if (current !== citySwitch) return;
+  void alerts.sync();
   if (state.data?.hours.size) view.toast(`Agora mostrando ${city}.`);
 }
 
@@ -249,6 +265,8 @@ const openCities = setupCityDialog(view.cities, changeCity, () => state.station 
 const actions = {
   city: openCities,
   install: () => void install.start(),
+  alertsOn: () => void alerts.turnOn(),
+  alertsOff: () => void alerts.turnOff(),
   now: () => { state.forecastIndex = null; render(); },
   previousDay: () => step(-24),
   nextDay: () => step(24),
@@ -264,6 +282,7 @@ const actions = {
   },
 };
 const choices = {
+  alertKind: value => void alerts.toggle(value),
   measure: value => { state.measure = value; },
   activity: value => { state.activity = value; },
   day: value => { const day = Number(value); state.forecastIndex = day === 0 ? null : day * 24 + forecastIndex() % 24; },
@@ -337,4 +356,4 @@ function frame(time) {
 render();
 scheduleRefresh();
 requestAnimationFrame(frame);
-void loadUntilSynced();
+void Promise.all([alerts.load(), loadUntilSynced()]).then(() => alerts.sync());

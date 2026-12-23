@@ -1,5 +1,5 @@
 // De onde vêm os dados: API da estação (real) ou exemplo gerado no navegador (simulado).
-import { estacaoApi, leiturasApi, resumosHorariosApi } from "../api.js?v=20261223-7";
+import { estacaoApi, leiturasApi, resumosHorariosApi } from "../api.js?v=20261223-9";
 import { FORECAST_DAYS, addDays, fromHourlySummary, fromReading, hourKey, isSynced, mergeHours, stationNow } from "./weather.js";
 
 const HISTORY_DAYS = 30;

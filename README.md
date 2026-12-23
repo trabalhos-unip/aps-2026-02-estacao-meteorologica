@@ -108,11 +108,16 @@ O usuário e a senha definidos no `.env` devem existir no MySQL e possuir acesso
 O Hibernate utiliza `hibernate.hbm2ddl.auto=validate`: ele apenas verifica se o banco é compatível com as entidades
 Java. Portanto, **o Hibernate não cria nem atualiza as tabelas automaticamente**.
 
+O que veio depois do `schema.sql` está em
+[`compartilhado/src/main/resources/db/migration`](compartilhado/src/main/resources/db/migration) e é aplicado pelo Flyway
+quando o coletor ou o webapp conecta ao banco. O usuário do `.env` precisa poder criar tabelas. Toda mudança nova de
+estrutura entra ali, em um arquivo novo; arquivos já aplicados não podem ser editados.
+
 Para atualizar uma instalação anterior à V2, faça um backup e execute a migration consolidada
 [`database/migrations/V2__estacao_log_e_variaveis_extras.sql`](database/migrations/V2__estacao_log_e_variaveis_extras.sql).
 Ela preserva as leituras e resumos existentes e acrescenta estação, localização brasileira, logs,
 resumos por estação e probabilidades de chuva.
-Não execute as migrações depois do `schema.sql` atual, pois uma instalação nova já nasce completa.
+Não execute a V2 depois do `schema.sql` atual, pois uma instalação nova já nasce completa.
 
 O arquivo [`database/dados-teste.sql`](database/dados-teste.sql) é opcional e insere leituras reais e simuladas para
 testes da interface.

@@ -165,6 +165,14 @@ porta `3307`, usuário `aps` e a senha `MYSQL_PASSWORD` do arquivo
 Não crie uma regra Oracle para a porta `3306`: o túnel usa a conexão SSH já
 protegida e mantém o banco invisível para a internet.
 
+### Alertas do tempo
+
+O deploy cria as chaves de envio em `deploy/oracle/.env.oracle` na primeira vez. Se o arquivo se perder, todas as
+pessoas precisam ligar os alertas de novo, então guarde uma cópia em lugar seguro. Para desligar os alertas,
+apague o valor de `ALERTA_CHAVE_PUBLICA` e recrie os serviços `webapp` e `collector`.
+
+As tabelas novas são criadas pelo Flyway quando o site ou o coletor conecta ao banco.
+
 ## 7. Deploy automático após `push` (GitHub Actions)
 
 O workflow `.github/workflows/deploy-oracle.yml` só roda quando a variável do

@@ -27,6 +27,8 @@ services:
     environment:
       MYSQL_HOST: mysql
       SERVIDOR_PORTA: 8080
+      # O site só cadastra os aparelhos: a chave que assina os alertas fica apenas no coletor.
+      ALERTA_CHAVE_PRIVADA: ""
     depends_on:
       mysql:
         condition: service_healthy

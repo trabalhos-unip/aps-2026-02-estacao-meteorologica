@@ -130,6 +130,7 @@ button:disabled { opacity: .4; cursor: default; }
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 34px 60px; max-width: 1040px; }
 .field-label { margin-bottom: 10px; }
 .city { font-size: 20px; }
+.settings [data-show="alertsOn"] .ghost { margin-top: 12px; }
 .settings .primary { margin-top: 40px; }
 
 .empty { position: absolute; left: 50%; top: 45%; width: 460px; transform: translate(-50%, -50%); text-align: center; }
