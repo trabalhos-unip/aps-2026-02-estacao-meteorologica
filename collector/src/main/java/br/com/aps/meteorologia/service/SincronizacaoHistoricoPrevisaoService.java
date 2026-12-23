@@ -120,18 +120,18 @@ public class SincronizacaoHistoricoPrevisaoService {
             Map<LocalDate, AcumuladoDiario> porDia = agrupar(serie.hourly());
             LocalDateTime agora = LocalDateTime.now(zona);
             List<ResumoHorarioMeteorologico> horarios = criarResumosHorarios(serie.hourly(), agora);
+            List<ResumoDiarioMeteorologico> diarios = new ArrayList<>();
             int historicos = 0;
             int previsoes = 0;
             for (AcumuladoDiario acumulado : porDia.values()) {
                 TipoResumoDiario tipo = acumulado.data.isBefore(hoje) ? TipoResumoDiario.HISTORICO : TipoResumoDiario.PREVISAO;
-                dao.salvarOuAtualizar(acumulado.paraResumo(estacaoId, tipo, agora));
+                diarios.add(acumulado.paraResumo(estacaoId, tipo, agora));
                 if (tipo == TipoResumoDiario.HISTORICO) historicos++; else previsoes++;
             }
+            dao.salvarOuAtualizarTodos(estacaoId, diarios);
             dao.removerPrevisoesAnterioresA(estacaoId, hoje);
-            for (ResumoHorarioMeteorologico horario : horarios) {
-                horario.setEstacaoId(estacaoId);
-                daoHorario.salvarOuAtualizar(horario);
-            }
+            horarios.forEach(horario -> horario.setEstacaoId(estacaoId));
+            daoHorario.salvarOuAtualizarTodos(estacaoId, horarios);
             daoHorario.removerPrevisoesAnterioresA(estacaoId, agora.truncatedTo(ChronoUnit.HOURS));
             estacaoSincronizada = estacaoId;
             log.info("Histórico e previsão sincronizados: {} dias históricos, {} dias previstos e {} pontos horários", historicos, previsoes, horarios.size());
