@@ -6,8 +6,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
-/** Texto que aparece no celular. {@code marca} faz o aviso novo substituir o anterior do mesmo grupo. */
-public record MensagemAlerta(String titulo, String texto, String marca) {
+/**
+ * O que aparece no celular. {@code marca} faz o aviso novo substituir o anterior do mesmo grupo;
+ * {@code imagem} é o nome do arquivo em {@code /img/alerts}, sem extensão, que o {@code sw.js} do site mostra ao lado do texto.
+ */
+public record MensagemAlerta(String titulo, String texto, String marca, String imagem) {
 
     /** @param alertas do mais grave ao menos grave; o primeiro dá o título */
     static MensagemAlerta criar(String cidade, List<AlertaPrevisto> alertas) {
@@ -15,13 +18,13 @@ public record MensagemAlerta(String titulo, String texto, String marca) {
         List<String> outros = alertas.stream().skip(1).map(MensagemAlerta::resumir).toList();
         String texto = descrever(principal) + (outros.isEmpty() ? "" : " Também: " + juntar(outros) + ".");
         String marca = RegrasAlerta.ehImediato(principal.tipo()) ? "agora" : principal.tipo().name().toLowerCase();
-        return new MensagemAlerta(nomear(principal.tipo()) + " em " + cidade, texto, marca);
+        return new MensagemAlerta(nomear(principal.tipo()) + " em " + cidade, texto, marca, escolherImagem(principal.tipo()));
     }
 
     /** O mesmo texto do alerta de verdade, com valores de exemplo. A marca própria não apaga um alerta real da tela. */
     static MensagemAlerta criarTeste(String cidade, Collection<TipoAlerta> tipos, LocalDateTime agora) {
         MensagemAlerta mensagem = criar(cidade, tipos.stream().sorted().map(tipo -> exemplificar(tipo, agora)).toList());
-        return new MensagemAlerta(mensagem.titulo(), mensagem.texto(), "teste");
+        return new MensagemAlerta(mensagem.titulo(), mensagem.texto(), "teste", mensagem.imagem());
     }
 
     private static AlertaPrevisto exemplificar(TipoAlerta tipo, LocalDateTime agora) {
@@ -34,6 +37,10 @@ public record MensagemAlerta(String titulo, String texto, String marca) {
             case FRIO_FORTE -> new AlertaPrevisto(tipo, agora.withHour(5), 6);
             case AR_SECO -> new AlertaPrevisto(tipo, agora.withHour(14), 18);
         };
+    }
+
+    private static String escolherImagem(TipoAlerta tipo) {
+        return tipo.name().toLowerCase().replace('_', '-');
     }
 
     private static String nomear(TipoAlerta tipo) {

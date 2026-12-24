@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Envia a um serviço de notificações falso e abre a mensagem como o navegador faria (RFC 8291 e 8292). */
 class EnvioWebPushTest {
 
-    private static final MensagemAlerta AVISO = new MensagemAlerta("Previsão de tempestade em Sorocaba", "Risco de raios.", "agora");
+    private static final MensagemAlerta AVISO = new MensagemAlerta("Previsão de tempestade em Sorocaba", "Risco de raios.", "agora", "tempestade");
     private static final Base64.Encoder BASE64_URL = Base64.getUrlEncoder().withoutPadding();
 
     private final KeyPair chavesDoServidor = gerarChaves(), chavesDoAparelho = gerarChaves();

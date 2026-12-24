@@ -62,7 +62,7 @@ class AlertaServiceTest {
 
         servico.verificarPendente();
 
-        verify(envio).enviar(eq(todos), argThat(aviso -> aviso.titulo().equals("Previsão de tempestade em Sorocaba")
+        verify(envio).enviar(eq(todos), argThat(aviso -> aviso.titulo().equals("Previsão de tempestade em Sorocaba") && aviso.imagem().equals("tempestade")
                 && aviso.texto().contains("chuva") && aviso.texto().contains("rajadas")), eq(true));
         verify(envio).enviar(eq(soVento), argThat(aviso -> aviso.titulo().equals("Previsão de vento forte em Sorocaba")), eq(true));
         verify(envio, never()).enviar(eq(soFrio), any(), anyBoolean());
@@ -119,7 +119,7 @@ class AlertaServiceTest {
         servico.enviarTestes();
 
         verify(envio).enviar(eq(pediu), eq(new MensagemAlerta("Ar muito seco hoje em Sorocaba",
-                "Umidade mínima de 18%, baixa a partir das 14h. Beba água e evite exercício na rua.", "teste")), eq(true));
+                "Umidade mínima de 18%, baixa a partir das 14h. Beba água e evite exercício na rua.", "teste", "ar-seco")), eq(true));
         verify(dao).removerInscricao("vencida");
         verify(dao, never()).reservarEnvio(any(), any(), any(), any());
         verifyNoInteractions(fonte);
