@@ -63,18 +63,22 @@ final class GaugesPainter {
         };
     }
 
-    Bitmap paint(City city, Reading reading, float widthDp, float heightDp) {
+    /** O horário da atualização é nulo enquanto não houver uma. */
+    Bitmap paint(City city, Reading reading, String updated, float widthDp, float heightDp) {
         Sky sky = Sky.of(reading);
         Colors colors = colorsOf(sky.palette());
         Frame frame = new Frame(widthDp, heightDp, colors, sky.palette());
         if (frame.wide) {
-            frame.text(city.name(), 22, 36, 13, semibold, colors.ink, Paint.Align.LEFT, 298);
+            float taken = updated == null ? 0
+                    : 12 + frame.text(context.getString(R.string.widget_updated, updated), 320, 36, 12, regular, colors.muted, Paint.Align.RIGHT, 150);
+            frame.text(city.name(), 22, 36, 13, semibold, colors.ink, Paint.Align.LEFT, 298 - taken);
             frame.temperature(reading.temperature(), 20, 100, 54);
             frame.text(sky.label(), 22, 134, 14, regular, colors.muted, Paint.Align.LEFT, 126);
             frame.gauges(reading, new float[] {178, 236, 294}, 70, 24, true);
         } else {
             float end = frame.temperature(reading.temperature(), 18, 56, 42);
             frame.text(sky.shortLabel(), 148, 38, 12, semibold, colors.muted, Paint.Align.RIGHT, 148 - end - 6);
+            if (updated != null) frame.text(updated, 148, 55, 11, regular, colors.muted, Paint.Align.RIGHT, 148 - end - 6);
             frame.gauges(reading, new float[] {36, 82, 128}, 100, 19, false);
         }
         return frame.bitmap;
@@ -160,12 +164,15 @@ final class GaugesPainter {
             return x + ink.measureText(text);
         }
 
-        void text(String text, float x, float y, float size, Typeface face, int color, Paint.Align align, float maxWidth) {
+        /** Escreve em uma linha e devolve a largura ocupada. */
+        float text(String text, float x, float y, float size, Typeface face, int color, Paint.Align align, float maxWidth) {
             TextPaint paint = textPaint(size, face, color, align);
             // encolhe um pouco antes de cortar com reticências
             float needed = paint.measureText(text);
             if (needed > maxWidth) paint.setTextSize(Math.max(size * .8f, size * maxWidth / needed));
-            canvas.drawText(TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END).toString(), x, y, paint);
+            String line = TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END).toString();
+            canvas.drawText(line, x, y, paint);
+            return paint.measureText(line);
         }
 
         void gauges(Reading reading, float[] columns, float cy, float r, boolean labels) {

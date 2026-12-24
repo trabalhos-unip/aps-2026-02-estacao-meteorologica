@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- updatePeriodMillis fica em 0: quem atualiza é o RefreshJob, a cada 30 minutos -->
+<!-- updatePeriodMillis fica em 0: quem atualiza é o RefreshJob, a cada 15 minutos -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:configure="br.com.aps.meteorologia.widget.CityActivity"

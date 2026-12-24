@@ -24,6 +24,8 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -38,16 +40,27 @@ public class WidgetTest {
     private static final Instant NOW = Instant.parse("2026-12-24T16:30:00Z");
     private static final City CITY = new City("Sorocaba", "SP");
     private static final Forecast FORECAST = new Forecast(
-            "[{\"dataHora\":\"2026-12-24T13:00:00\",\"temperatura\":35.2,\"umidadeRelativa\":40,\"probabilidadeChuva\":5,\"velocidadeVento\":8,\"codigoClima\":0}]", "America/Sao_Paulo");
+            "[{\"dataHora\":\"2026-12-24T13:00:00\",\"temperatura\":35.2,\"umidadeRelativa\":40,\"probabilidadeChuva\":5,\"velocidadeVento\":8,\"codigoClima\":0}]", "America/Sao_Paulo", null, NOW.minusSeconds(240));
 
+    private final java.util.TimeZone deviceZone = java.util.TimeZone.getDefault();
     private final android.app.Application app = RuntimeEnvironment.getApplication();
     private final Store store = new Store(app);
+
+    @Before
+    public void useTheZoneOfTheCity() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Sao_Paulo"));
+    }
+
+    @After
+    public void restoreTheZone() {
+        java.util.TimeZone.setDefault(deviceZone);
+    }
 
     @Test
     public void showsTheReadingAndOpensTheSite() {
         store.save(CITY, FORECAST);
         View widget = inflate(NOW, new SizeF(342, 164));
-        assertEquals("Sorocaba: 35 graus, Sol. Umidade 40%, chance de chuva 5%, vento 8 km/h.", art(widget).getContentDescription());
+        assertEquals("Sorocaba: 35 graus, Sol. Umidade 40%, chance de chuva 5%, vento 8 km/h. Atualizado 13:26.", art(widget).getContentDescription());
         assertEquals("https://meteora.normaflowapp.com.br", click(widget).getDataString());
     }
 
@@ -73,21 +86,29 @@ public class WidgetTest {
     public void aLateAnswerDoesNotOverwriteTheNewCity() {
         City other = new City("Santos", "SP");
         store.save(other, FORECAST);
-        store.refresh(CITY, new Forecast("[]", "America/Sao_Paulo"));
+        store.refresh(CITY, new Forecast("[]", "America/Sao_Paulo", null, NOW));
         assertEquals(other, store.city());
         assertEquals(FORECAST, store.forecast());
     }
 
     @Test
-    public void refreshesEveryThirtyMinutesAndSurvivesARestart() {
+    public void refreshesEveryFifteenMinutesAndSurvivesARestart() {
         RefreshJob.start(app);
         JobScheduler scheduler = app.getSystemService(JobScheduler.class);
         JobInfo tick = scheduler.getPendingJob(RefreshJob.TICK);
-        assertEquals(30 * 60 * 1000L, tick.getIntervalMillis());
+        assertEquals(15 * 60 * 1000L, tick.getIntervalMillis());
         assertTrue(tick.isPersisted());
         assertEquals(JobInfo.NETWORK_TYPE_ANY, scheduler.getPendingJob(RefreshJob.FETCH).getNetworkType());
         RefreshJob.stop(app);
         assertNull(scheduler.getPendingJob(RefreshJob.TICK));
+    }
+
+    @Test
+    public void anOlderVersionsScheduleIsReplaced() {
+        JobScheduler scheduler = app.getSystemService(JobScheduler.class);
+        scheduler.schedule(new JobInfo.Builder(RefreshJob.TICK, new android.content.ComponentName(app, RefreshJob.class)).setPeriodic(30 * 60 * 1000L).build());
+        RefreshJob.start(app);
+        assertEquals(RefreshJob.PERIOD_MS, scheduler.getPendingJob(RefreshJob.TICK).getIntervalMillis());
     }
 
     @Test
@@ -134,10 +155,10 @@ public class WidgetTest {
                 {"trovoada", CITY, new Reading(20, -12, 100, 100, 110, 95)},
                 {"vazio", CITY, new Reading(12, 9.6, null, null, null, 71)},
         };
-        float[][] sizes = {{342, 164}, {164, 164}, {372, 210}, {300, 110}, {130, 190}};
+        float[][] sizes = {{342, 164}, {313, 170}, {164, 164}, {372, 210}, {300, 110}, {130, 190}};
         for (Object[] state : states) {
             for (float[] size : sizes) {
-                Bitmap art = painter.paint((City) state[1], (Reading) state[2], size[0], size[1]);
+                Bitmap art = painter.paint((City) state[1], (Reading) state[2], state[0].equals("trovoada") ? "24/12 13:34" : "13:34", size[0], size[1]);
                 assertTrue(art.getWidth() * art.getHeight() < 1_310_000);
                 save(art, state[0] + "-" + (int) size[0] + "x" + (int) size[1]);
             }
@@ -148,7 +169,7 @@ public class WidgetTest {
 
     @Test
     public void paintsTheCityScreen() throws IOException {
-        store.save(CITY, new Forecast(FORECAST.hours(), "America/Sao_Paulo"));
+        store.save(CITY, FORECAST);
         View screen = Robolectric.buildActivity(CityActivity.class).setup().get().getWindow().getDecorView();
         Bitmap bitmap = Bitmap.createBitmap(screen.getWidth(), screen.getHeight(), Bitmap.Config.ARGB_8888);
         screen.draw(new android.graphics.Canvas(bitmap));

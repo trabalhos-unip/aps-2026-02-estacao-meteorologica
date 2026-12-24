@@ -18,5 +18,6 @@
     <string name="widget_choose_short">Escolha a cidade</string>
     <string name="widget_offline">Sem dados. Toque para tentar de novo</string>
     <string name="widget_offline_short">Sem dados</string>
+    <string name="widget_updated">Atualizado %1$s</string>
     <string name="widget_talkback">%1$s: %2$d graus, %3$s. Umidade %4$s, chance de chuva %5$s, vento %6$s.</string>
 </resources>

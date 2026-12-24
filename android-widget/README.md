@@ -20,4 +20,4 @@ METEORA_WIDGET_SIGNING=/caminho/assinatura.properties ./gradlew assembleRelease
 
 ## Como atualiza
 
-`RefreshJob` roda a cada 30 minutos: redesenha com a previsão guardada (48 horas) e, quando há internet, busca a nova. Cada busca consulta `/api/estacao`, o que também mantém a cidade na coleta do site.
+`RefreshJob` roda a cada 15 minutos (o mínimo do Android): redesenha com a previsão guardada (48 horas) e, quando há internet, busca a nova e a leitura atual (`/api/leituras/ultima`, a mesma do site). Cada busca consulta `/api/estacao`, o que também mantém a cidade na coleta do site.

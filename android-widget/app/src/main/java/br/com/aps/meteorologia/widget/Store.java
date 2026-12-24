@@ -2,6 +2,7 @@ package br.com.aps.meteorologia.widget;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import java.time.Instant;
 
 /** O que fica no aparelho: a cidade e a última previsão recebida. */
 final class Store {
@@ -21,7 +22,9 @@ final class Store {
     Forecast forecast() {
         String hours = preferences.getString("hours", null);
         String zone = preferences.getString("zone", null);
-        return hours == null || zone == null ? null : new Forecast(hours, zone);
+        if (hours == null || zone == null) return null;
+        long updatedAt = preferences.getLong("updated_at", 0);
+        return new Forecast(hours, zone, preferences.getString("live", null), updatedAt == 0 ? null : Instant.ofEpochMilli(updatedAt));
     }
 
     /** Cidade e previsão mudam juntas, para o widget nunca mostrar o tempo de uma com o nome de outra. */
@@ -36,6 +39,8 @@ final class Store {
 
     private SharedPreferences.Editor edit(City city, Forecast forecast) {
         return preferences.edit().putString("city", city.name()).putString("state", city.state())
-                .putString("hours", forecast.hours()).putString("zone", forecast.zone());
+                .putString("hours", forecast.hours()).putString("zone", forecast.zone())
+                .putString("live", forecast.live())
+                .putLong("updated_at", forecast.updatedAt() == null ? 0 : forecast.updatedAt().toEpochMilli());
     }
 }

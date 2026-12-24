@@ -57,11 +57,20 @@ final class MeteoraApi {
             LocalDateTime from = LocalDateTime.ofInstant(now, ZoneId.of(zone)).truncatedTo(ChronoUnit.HOURS);
             String hours = request("GET", "/api/resumos-horarios/previsoes?inicio=" + iso(from)
                     + "&fim=" + iso(from.plusHours(HOURS_AHEAD)) + "&" + query(city), null);
-            Forecast forecast = new Forecast(hours, zone);
+            Forecast forecast = new Forecast(hours, zone, live(city), now);
             if (forecast.at(now) == null) throw new IOException("Previsão sem a hora atual");
             return forecast;
         } catch (JSONException | DateTimeException e) {
             throw new IOException("Resposta inesperada", e);
+        }
+    }
+
+    /** Leitura atual, a mesma que o site mostra. Cidade recém-cadastrada ainda não tem: vale a previsão. */
+    private String live(City city) {
+        try {
+            return request("GET", "/api/leituras/ultima?" + query(city), null);
+        } catch (IOException e) {
+            return null;
         }
     }
 

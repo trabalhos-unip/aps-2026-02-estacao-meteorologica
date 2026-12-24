@@ -12,21 +12,23 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Atualização automática em dois passos. TICK roda a cada 30 minutos mesmo sem internet: redesenha
+ * Atualização automática em dois passos. TICK roda a cada 15 minutos mesmo sem internet: redesenha
  * com a hora certa da previsão guardada e pede FETCH, que espera a internet e busca a previsão nova.
  */
 public final class RefreshJob extends JobService {
 
     static final int TICK = 1;
     static final int FETCH = 2;
-    private static final long PERIOD_MS = 30 * 60 * 1000L;
+    /** O menor intervalo que o Android aceita para um trabalho que se repete. */
+    static final long PERIOD_MS = 15 * 60 * 1000L;
 
     private ExecutorService executor;
 
     static void start(Context context) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
-        // reagendar zeraria a contagem dos 30 minutos
-        if (scheduler.getPendingJob(TICK) == null) {
+        JobInfo tick = scheduler.getPendingJob(TICK);
+        // reagendar zera a contagem: só quando falta ou quando veio de uma versão com outro intervalo
+        if (tick == null || tick.getIntervalMillis() != PERIOD_MS) {
             scheduler.schedule(job(context, TICK).setPeriodic(PERIOD_MS).setPersisted(true).build());
         }
         fetchSoon(context);

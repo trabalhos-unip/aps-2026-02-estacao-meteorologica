@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.util.SizeF;
 import android.widget.RemoteViews;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -100,8 +101,9 @@ public final class MeteoraWidget extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget);
 
         if (reading != null) {
-            views.setImageViewBitmap(R.id.art, painter.paint(city, reading, size.getWidth(), size.getHeight()));
-            views.setContentDescription(R.id.art, describe(context, city, reading));
+            String updated = UpdateTime.label(forecast.updatedAt(), now, ZoneId.systemDefault());
+            views.setImageViewBitmap(R.id.art, painter.paint(city, reading, updated, size.getWidth(), size.getHeight()));
+            views.setContentDescription(R.id.art, describe(context, city, reading, updated));
             views.setOnClickPendingIntent(android.R.id.background, openSite(context));
             return views;
         }
@@ -113,10 +115,11 @@ public final class MeteoraWidget extends AppWidgetProvider {
         return views;
     }
 
-    static String describe(Context context, City city, Reading reading) {
+    static String describe(Context context, City city, Reading reading, String updated) {
         String wind = reading.wind() == null ? "–" : reading.wind() + " km/h";
-        return context.getString(R.string.widget_talkback, city.name(), Math.round(reading.temperature()),
+        String text = context.getString(R.string.widget_talkback, city.name(), Math.round(reading.temperature()),
                 Sky.of(reading).label(), GaugesPainter.percent(reading.humidity()), GaugesPainter.percent(reading.rainChance()), wind);
+        return updated == null ? text : text + " " + context.getString(R.string.widget_updated, updated) + ".";
     }
 
     private static PendingIntent openSite(Context context) {

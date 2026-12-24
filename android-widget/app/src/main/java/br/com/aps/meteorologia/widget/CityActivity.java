@@ -18,6 +18,7 @@ import android.widget.ListView;
 import android.widget.TextView;
 import java.io.IOException;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -84,7 +85,7 @@ public final class CityActivity extends Activity {
         GaugesPainter painter = new GaugesPainter(this);
         preview.setImageBitmap(city == null || reading == null
                 ? painter.paintMessage(getString(R.string.city_hint), "", 342, 164)
-                : painter.paint(city, reading, 342, 164));
+                : painter.paint(city, reading, UpdateTime.label(forecast.updatedAt(), Instant.now(), ZoneId.systemDefault()), 342, 164));
         status.setText(city == null ? "" : getString(R.string.showing_city, city.name(), city.state()));
         boolean canPin = city != null && widgetId == AppWidgetManager.INVALID_APPWIDGET_ID;
         findViewById(R.id.pin).setVisibility(canPin ? View.VISIBLE : View.GONE);
