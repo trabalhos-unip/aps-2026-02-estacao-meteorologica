@@ -97,7 +97,8 @@ const TEMPLATE = `
       ${field("Aparência", chips("theme", "Aparência", [["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]]))}
       <div data-show="alerts" hidden>
         <p class="muted field-label">Alertas do tempo</p>
-        <div data-show="alertsOn">${chips("alertKind", "Tipos de alerta", ALERT_KINDS)}<button type="button" class="ghost" data-action="alertsTest">Enviar aviso de teste</button> <button type="button" class="ghost" data-action="alertsOff">Desligar alertas</button></div>
+        <div data-show="alertsOn">${chips("alertKind", "Tipos de alerta", ALERT_KINDS)}<button type="button" class="ghost" data-action="alertsTest">Enviar aviso de teste</button> <button type="button" class="ghost" data-action="alertsOff">Desligar alertas</button>
+          <button type="button" class="link" data-action="alertsPopup" data-show="alertsPopup" aria-haspopup="dialog">O aviso não abre em pop-up?</button></div>
         <button type="button" class="ghost" data-action="alertsOn" data-show="alertsOff">Ligar alertas</button>
         <p class="muted" data-show="alertsBlocked">Bloqueados neste aparelho. Libere as notificações do Meteora nos ajustes do navegador.</p>
       </div>
@@ -130,6 +131,18 @@ const TEMPLATE = `
     </ol>
   </dialog>
 
+  <dialog class="panel guide popup-guide" aria-labelledby="popup-guide-title">
+    <div class="row spread"><h2 id="popup-guide-title">Avisos em pop-up</h2><button type="button" class="ghost" data-close>Fechar</button></div>
+    <ol>
+      <li>Abra Configurações do celular e toque em “Notificações”</li>
+      <li>No Samsung, entre em “Configurações avançadas” e ligue “Gerenciar categorias de notificações”<span class="muted">Depois, volte para “Notificações”. Em outros celulares, pule este passo.</span></li>
+      <li>Em “Notificações de apps”, escolha Meteora<span class="muted">Se você não instalou o Meteora, escolha Chrome.</span></li>
+      <li>Abra a categoria de avisos do Meteora<span class="muted">No Chrome, ela tem o endereço deste site.</span></li>
+      <li>Escolha “Alertar” e ligue o pop-up<span class="muted">Em alguns celulares, a opção se chama “Exibir na tela”.</span></li>
+    </ol>
+    <p class="muted note">Os nomes mudam um pouco de um celular para outro. No fim, envie um aviso de teste para conferir.</p>
+  </dialog>
+
   <dialog class="cities" aria-label="Trocar cidade">
     <label class="city-search">${strokeIcon(SEARCH, 18)}<input type="text" role="combobox" aria-label="Buscar cidade brasileira" aria-autocomplete="list" aria-expanded="true" aria-controls="city-options" placeholder="Buscar cidade" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
     <p class="muted hint" role="status"></p>
@@ -144,6 +157,7 @@ export class View {
     this.back = root.querySelector(".back");
     this.records = root.querySelector(".records");
     this.guide = root.querySelector(".guide");
+    this.popupGuide = root.querySelector(".popup-guide");
     this.cities = root.querySelector(".cities");
     this.toastBox = root.querySelector(".toast");
     root.querySelectorAll("dialog").forEach(dialog => {
@@ -159,7 +173,7 @@ export class View {
     window.addEventListener("resize", () => this.fit());
   }
 
-  get dialogOpen() { return this.records.open || this.cities.open || this.guide.open; }
+  get dialogOpen() { return this.records.open || this.cities.open || this.guide.open || this.popupGuide.open; }
 
   /** Ajusta a tela inteira à janela, para nada ficar fora da vista. */
   fit() {

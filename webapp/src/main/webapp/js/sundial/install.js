@@ -12,6 +12,8 @@ export function isAppleMobile({ userAgent = "", maxTouchPoints = 0 }) {
   return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
 }
 
+export const isAndroid = ({ userAgent = "" }) => /Android/.test(userAgent);
+
 export function setupInstall({ onChange, onInstalled, showGuide }) {
   let prompt = null;
   const apple = isAppleMobile(navigator), display = matchMedia("(display-mode: standalone)");

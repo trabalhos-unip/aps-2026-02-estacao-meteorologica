@@ -131,6 +131,7 @@ button:disabled { opacity: .4; cursor: default; }
 .field-label { margin-bottom: 10px; }
 .city { font-size: 20px; }
 .settings [data-show="alertsOn"] .ghost { margin-top: 12px; }
+.link { display: block; margin-top: 8px; padding: 10px 0; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
 .settings .primary { margin-top: 40px; }
 
 .empty { position: absolute; left: 50%; top: 45%; width: 460px; transform: translate(-50%, -50%); text-align: center; }
@@ -150,6 +151,7 @@ button:disabled { opacity: .4; cursor: default; }
 .guide li { padding-left: 6px; font-weight: 600; }
 .guide li svg { margin-left: 4px; vertical-align: -4px; color: var(--accent); }
 .guide li span { display: block; margin-top: 3px; font-size: 14px; font-weight: 400; }
+.guide .note { margin-top: 18px; font-size: 14px; }
 .records { width: 640px; }
 .records table { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 14px; }
 .records th { color: var(--muted); font-weight: 400; }

@@ -8,7 +8,7 @@ import { loadReal, loadSimulated, loadStation } from "./source.js";
 import { readPreferences, savePreferences } from "./preferences.js";
 import { readChosenCity, saveChosenCity } from "./chosen-city.js";
 import { setupCityDialog } from "./city-dialog.js";
-import { setupInstall } from "./install.js";
+import { isAndroid, setupInstall } from "./install.js";
 import { setupAlerts } from "./alerts.js";
 import { Scene } from "./scene.js";
 import { View, routeOf, tabOf } from "./view.js";
@@ -133,7 +133,7 @@ function render() {
 
 function alertFlags() {
   const { status } = alerts;
-  return { alerts: status !== null, alertsOn: status === "on", alertsOff: status === "off" || status === "guide", alertsBlocked: status === "blocked" };
+  return { alerts: status !== null, alertsOn: status === "on", alertsOff: status === "off" || status === "guide", alertsBlocked: status === "blocked", alertsPopup: status === "on" && isAndroid(navigator) };
 }
 
 function renderActivities(item) {
@@ -268,6 +268,7 @@ const actions = {
   alertsOn: () => void alerts.turnOn(),
   alertsTest: () => void alerts.sendTest(),
   alertsOff: () => void alerts.turnOff(),
+  alertsPopup: () => view.popupGuide.showModal(),
   now: () => { state.forecastIndex = null; render(); },
   previousDay: () => step(-24),
   nextDay: () => step(24),
