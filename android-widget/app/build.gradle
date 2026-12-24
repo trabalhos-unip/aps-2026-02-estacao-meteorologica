@@ -16,8 +16,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // aumentar os dois a cada entrega: o Android só instala por cima se o código for maior
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     compileOptions {

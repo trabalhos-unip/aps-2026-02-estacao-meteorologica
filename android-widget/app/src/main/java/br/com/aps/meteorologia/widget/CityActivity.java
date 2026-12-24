@@ -15,15 +15,16 @@ import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ListView;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import java.io.IOException;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Única tela do app: escolhe a cidade, mostra a prévia e coloca o widget na tela inicial. */
+/** Única tela do app: escolhe a cidade, mostra a prévia de cada widget e coloca o escolhido na tela inicial. */
 public final class CityActivity extends Activity {
 
     private static final long TYPING_PAUSE_MS = 350;
@@ -40,6 +41,7 @@ public final class CityActivity extends Activity {
     /** Só a resposta do pedido mais novo vale; as atrasadas são ignoradas. */
     private int latest;
     private int widgetId;
+    private Kind kind = Kind.GAUGES;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -58,6 +60,7 @@ public final class CityActivity extends Activity {
         results.setOnItemClickListener((list, view, position, id) -> choose(found.get(position)));
         search.addTextChangedListener(new TypingWatcher());
         findViewById(R.id.pin).setOnClickListener(view -> pin());
+        offerKinds();
         showCurrent();
         if (store.city() != null) RefreshJob.fetchSoon(this);
     }
@@ -78,22 +81,37 @@ public final class CityActivity extends Activity {
 
     private void showCurrent() {
         City city = store.city();
-        Forecast forecast = store.forecast();
-        Reading reading = forecast == null ? null : forecast.at(Instant.now());
+        Moment moment = Moment.load(this, Instant.now());
+        Painter.Art art = moment == null ? null : kind.painter(this).paint(moment, 342, 164);
         ImageView preview = findViewById(R.id.preview);
         preview.setVisibility(View.VISIBLE);
-        GaugesPainter painter = new GaugesPainter(this);
-        preview.setImageBitmap(city == null || reading == null
-                ? painter.paintMessage(getString(R.string.city_hint), "", 342, 164)
-                : painter.paint(city, reading, UpdateTime.label(forecast.updatedAt(), Instant.now(), ZoneId.systemDefault()), 342, 164));
+        preview.setImageBitmap(art != null ? art.bitmap()
+                : MessagePainter.paint(this, getString(city == null ? R.string.city_hint : R.string.no_forecast), "", 342, 164));
         status.setText(city == null ? "" : getString(R.string.showing_city, city.name(), city.state()));
         boolean canPin = city != null && widgetId == AppWidgetManager.INVALID_APPWIDGET_ID;
         findViewById(R.id.pin).setVisibility(canPin ? View.VISIBLE : View.GONE);
+        findViewById(R.id.kinds_row).setVisibility(canPin ? View.VISIBLE : View.GONE);
+    }
+
+    private void offerKinds() {
+        RadioGroup kinds = findViewById(R.id.kinds);
+        for (Kind offered : Kind.values()) {
+            RadioButton option = (RadioButton) getLayoutInflater().inflate(R.layout.kind_option, kinds, false);
+            option.setId(View.generateViewId());
+            option.setText(offered.title);
+            kinds.addView(option);
+            if (offered == kind) option.setChecked(true);
+            option.setOnClickListener(view -> {
+                kind = offered;
+                showCurrent();
+            });
+        }
     }
 
     /** Com o teclado aberto, a prévia tomaria o lugar da lista em celulares menores. */
     private void makeRoomForResults() {
         findViewById(R.id.preview).setVisibility(View.GONE);
+        findViewById(R.id.kinds_row).setVisibility(View.GONE);
         findViewById(R.id.pin).setVisibility(View.GONE);
     }
 
@@ -133,8 +151,8 @@ public final class CityActivity extends Activity {
 
     private void chosen(City city, Forecast forecast) {
         store.save(city, forecast);
-        MeteoraWidget.redraw(this);
-        if (MeteoraWidget.ids(this).length > 0) RefreshJob.start(this);
+        WeatherWidget.redraw(this);
+        if (WeatherWidget.anyPlaced(this)) RefreshJob.start(this);
         reportResult();
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish();
@@ -156,7 +174,7 @@ public final class CityActivity extends Activity {
     private void pin() {
         AppWidgetManager manager = getSystemService(AppWidgetManager.class);
         boolean asked = manager.isRequestPinAppWidgetSupported()
-                && manager.requestPinAppWidget(new ComponentName(this, MeteoraWidget.class), null, null);
+                && manager.requestPinAppWidget(new ComponentName(this, kind.provider), null, null);
         if (!asked) status.setText(R.string.pin_manual);
     }
 

@@ -42,6 +42,8 @@ public class WidgetTest {
     private static final Forecast FORECAST = new Forecast(
             "[{\"dataHora\":\"2026-12-24T13:00:00\",\"temperatura\":35.2,\"umidadeRelativa\":40,\"probabilidadeChuva\":5,\"velocidadeVento\":8,\"codigoClima\":0}]", "America/Sao_Paulo", null, NOW.minusSeconds(240));
 
+    private static final SizeF WIDE = new SizeF(342, 164);
+
     private final java.util.TimeZone deviceZone = java.util.TimeZone.getDefault();
     private final android.app.Application app = RuntimeEnvironment.getApplication();
     private final Store store = new Store(app);
@@ -151,34 +153,109 @@ public class WidgetTest {
         assertEquals(View.VISIBLE, screen.findViewById(R.id.pin).getVisibility());
     }
 
+    @Test
+    public void aNewVersionRedrawsAndTheLastWidgetStopsTheSchedule() {
+        store.save(CITY, FORECAST);
+        org.robolectric.shadows.ShadowAppWidgetManager widgets = shadowOf(AppWidgetManager.getInstance(app));
+        int moon = widgets.createWidget(MoonWidget.class, R.layout.widget);
+        assertTrue(WeatherWidget.anyPlaced(app));
+        JobScheduler scheduler = app.getSystemService(JobScheduler.class);
+        assertNotNull(scheduler.getPendingJob(RefreshJob.TICK));
+        // tirar a Medidas não pode parar a atualização da Lua, que continua na tela
+        new MeteoraWidget().onDisabled(app);
+        assertNotNull(scheduler.getPendingJob(RefreshJob.TICK));
+        assertNotNull(widgets.getViewFor(moon));
+    }
+
+    @Test
+    public void everyWidgetSpeaksWhatItShows() {
+        store.save(CITY, new Forecast(week(13), "America/Sao_Paulo", null, NOW));
+        assertEquals("Sorocaba. Boa hora agora: Pedalar no parque, até as 22h.", art(inflate(Kind.ACTIVITY, NOW, WIDE)).getContentDescription());
+        assertEquals("Sorocaba. Hoje à noite: Lua cheia, 99% iluminada. Céu limpo, 20°.", art(inflate(Kind.MOON, NOW, WIDE)).getContentDescription());
+        assertEquals("Sorocaba. Amanhã, 4° mais frio. Chuva a partir das 13h.", art(inflate(Kind.TOMORROW, NOW, WIDE)).getContentDescription());
+    }
+
+    @Test
+    public void aWidgetWithoutEnoughHoursAsksToTryAgain() {
+        store.save(CITY, FORECAST);
+        for (Kind kind : List.of(Kind.MOON, Kind.TOMORROW)) {
+            assertEquals("Sem dados. Toque para tentar de novo", art(inflate(kind, NOW, WIDE)).getContentDescription());
+        }
+    }
+
     /** Gera as imagens de build/previews, para comparar com o desenho aprovado. */
     @Test
     public void paintsEveryStateAndSize() throws IOException {
-        GaugesPainter painter = new GaugesPainter(app);
         Object[][] states = {
-                {"sol", CITY, new Reading(13, 35, 40, 5, 8, 0)},
-                {"chuva", CITY, new Reading(16, 22, 88, 85, 24, 63)},
-                {"noite", CITY, new Reading(21, 28, 62, 0, 6, 0)},
-                {"nublado", new City("São José do Vale do Rio Preto", "RJ"), new Reading(10, 19, 74, 30, 45, 3)},
-                {"nuvens", CITY, new Reading(10, 27, 74, 10, 12, 2)},
-                {"trovoada", CITY, new Reading(20, -12, 100, 100, 110, 95)},
-                {"vazio", CITY, new Reading(12, 9.6, null, null, null, 71)},
+                {"sol", CITY, "13:00", "35,40,5,8,0"},
+                {"chuva", CITY, "16:00", "22,88,85,24,63"},
+                {"noite", CITY, "21:00", "28,62,0,6,0"},
+                {"nublado", new City("São José do Vale do Rio Preto", "RJ"), "10:00", "19,74,30,45,3"},
+                {"trovoada", CITY, "20:00", "-12,100,100,110,95"},
+                {"vazio", CITY, "12:00", "9.6,null,null,null,71"},
         };
         float[][] sizes = {{342, 164}, {313, 170}, {164, 164}, {372, 210}, {300, 110}, {130, 190}};
         for (Object[] state : states) {
-            for (float[] size : sizes) {
-                Bitmap art = painter.paint((City) state[1], (Reading) state[2], state[0].equals("trovoada") ? "24/12 13:34" : "13:34", size[0], size[1]);
-                assertTrue(art.getWidth() * art.getHeight() < 1_310_000);
-                save(art, state[0] + "-" + (int) size[0] + "x" + (int) size[1]);
+            String hours = "[" + hour("2026-12-24T" + state[2], (String) state[3]) + "]";
+            Moment moment = moment((City) state[1], hours, "2026-12-24T" + state[2]);
+            for (float[] size : sizes) paint(Kind.GAUGES, moment, size, (String) state[0]);
+        }
+        for (Kind kind : List.of(Kind.ACTIVITY, Kind.MOON, Kind.TOMORROW)) {
+            for (String clock : new String[] {"07:00", "13:00", "14:00", "15:00", "16:00", "21:00"}) {
+                for (int rain : new int[] {13, 30}) {
+                    paint(kind, moment(CITY, week(rain), "2026-12-24T" + clock), sizes[0], clock.substring(0, 2) + (rain == 13 ? "" : "-seco"));
+                }
+            }
+            for (float[] size : new float[][] {{313, 170}, {372, 210}, {300, 110}, {240, 190}}) paint(kind, moment(CITY, week(13), "2026-12-24T13:00"), size, "13");
+        }
+        String storm = week(0).replace("\"codigoClima\":0", "\"codigoClima\":95");
+        paint(Kind.ACTIVITY, moment(CITY, storm, "2026-12-24T13:00"), sizes[0], "temporal");
+        paint(Kind.MOON, moment(CITY, storm, "2026-12-24T21:00"), sizes[0], "temporal");
+        paint(Kind.TOMORROW, moment(CITY, storm, "2026-12-24T13:00"), sizes[0], "temporal");
+        for (String date : new String[] {"14", "17", "21", "27", "30"}) {
+            String hours = week(30).replace("2026-12-24", "2026-12-" + date);
+            for (String clock : new String[] {"13", "21"}) paint(Kind.MOON, moment(CITY, hours, "2026-12-" + date + "T" + clock + ":00"), sizes[0], "fase" + date + "-" + clock);
+        }
+        save(MessagePainter.paint(app, app.getString(R.string.widget_offline), app.getString(R.string.widget_offline_short), 342, 164), "aviso-342x164");
+        save(MessagePainter.paint(app, app.getString(R.string.widget_choose), app.getString(R.string.widget_choose_short), 164, 164), "aviso-164x164");
+    }
+
+    private void paint(Kind kind, Moment moment, float[] size, String name) throws IOException {
+        Bitmap art = kind.painter(app).paint(moment, size[0], size[1]).bitmap();
+        assertTrue(art.getWidth() * art.getHeight() < 1_310_000);
+        save(art, kind.name().toLowerCase(java.util.Locale.ROOT) + "-" + name + "-" + (int) size[0] + "x" + (int) size[1]);
+    }
+
+    private static Moment moment(City city, String hours, String clock) {
+        Instant now = java.time.LocalDateTime.parse(clock).atZone(java.time.ZoneId.of("America/Sao_Paulo")).toInstant();
+        Forecast forecast = new Forecast(hours, "America/Sao_Paulo", null, now);
+        return new Moment(city, forecast, forecast.at(now), now);
+    }
+
+    /** Hoje de 14° a 26° com sol; amanhã 4° mais frio, com chuva a partir da hora pedida. */
+    private static String week(int rainFrom) {
+        List<String> hours = new ArrayList<>();
+        for (int day = 0; day < 3; day++) {
+            for (int clock = 0; clock < 24; clock++) {
+                double temperature = 20 - day * 4 + 6 * Math.sin((clock - 9) * Math.PI / 12);
+                boolean rain = day == 1 && clock >= rainFrom;
+                hours.add(hour(String.format("2026-12-%dT%02d:00", 24 + day, clock), temperature + ",60," + (rain ? "80,10,63" : "0,10,0")));
             }
         }
-        save(painter.paintMessage(app.getString(R.string.widget_offline), app.getString(R.string.widget_offline_short), 342, 164), "aviso-342x164");
-        save(painter.paintMessage(app.getString(R.string.widget_choose), app.getString(R.string.widget_choose_short), 164, 164), "aviso-164x164");
+        return "[" + String.join(",", hours) + "]";
+    }
+
+    private static String hour(String time, String values) {
+        String[] value = values.split(",");
+        return "{\"dataHora\":\"" + time + ":00\",\"temperatura\":" + value[0] + ",\"umidadeRelativa\":" + value[1]
+                + ",\"probabilidadeChuva\":" + value[2] + ",\"velocidadeVento\":" + value[3] + ",\"codigoClima\":" + value[4] + "}";
     }
 
     @Test
     public void paintsTheCityScreen() throws IOException {
-        store.save(CITY, FORECAST);
+        Instant now = Instant.now();
+        store.save(CITY, new Forecast("[" + hour(java.time.LocalDateTime.ofInstant(now, java.time.ZoneId.of("America/Sao_Paulo"))
+                .truncatedTo(java.time.temporal.ChronoUnit.HOURS).toString(), "24,60,0,10,0") + "]", "America/Sao_Paulo", null, now));
         View screen = Robolectric.buildActivity(CityActivity.class).setup().get().getWindow().getDecorView();
         Bitmap bitmap = Bitmap.createBitmap(screen.getWidth(), screen.getHeight(), Bitmap.Config.ARGB_8888);
         screen.draw(new android.graphics.Canvas(bitmap));
@@ -187,9 +264,13 @@ public class WidgetTest {
     }
 
     private View inflate(Instant now, SizeF size) {
+        return inflate(Kind.GAUGES, now, size);
+    }
+
+    private View inflate(Kind kind, Instant now, SizeF size) {
         Bundle options = new Bundle();
         options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, new ArrayList<>(List.of(size)));
-        return MeteoraWidget.build(app, options, now).apply(app, new FrameLayout(app));
+        return WeatherWidget.build(app, kind, options, now).apply(app, new FrameLayout(app));
     }
 
     private static ImageView art(View widget) {

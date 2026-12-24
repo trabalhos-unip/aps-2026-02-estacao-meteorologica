@@ -67,7 +67,7 @@ public final class RefreshJob extends JobService {
         executor.execute(() -> {
             boolean retry = false;
             if (parameters.getJobId() == FETCH) retry = !fetch(this, new MeteoraApi(MeteoraApi.SITE), Instant.now());
-            MeteoraWidget.redraw(this);
+            WeatherWidget.redraw(this);
             if (parameters.getJobId() == TICK) fetchSoon(this);
             jobFinished(parameters, retry);
         });

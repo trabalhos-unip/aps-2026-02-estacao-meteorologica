@@ -30,15 +30,51 @@
         <receiver
             android:name=".MeteoraWidget"
             android:exported="true"
-            android:label="@string/widget_label">
+            android:label="@string/kind_gauges">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <!-- depois de instalar uma versão nova por cima, redesenha na hora -->
+                <!-- depois de instalar uma versão nova por cima, redesenha todos na hora -->
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ActivityWidget"
+            android:exported="true"
+            android:label="@string/kind_activity">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_activity" />
+        </receiver>
+
+        <receiver
+            android:name=".MoonWidget"
+            android:exported="true"
+            android:label="@string/kind_moon">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_moon" />
+        </receiver>
+
+        <receiver
+            android:name=".TomorrowWidget"
+            android:exported="true"
+            android:label="@string/kind_tomorrow">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tomorrow" />
         </receiver>
 
         <service

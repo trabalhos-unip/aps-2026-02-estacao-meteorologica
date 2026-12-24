@@ -12,7 +12,7 @@
     <string name="searching">Procurando…</string>
     <string name="no_results">Nenhuma cidade encontrada com esse nome.</string>
     <string name="loading_city">Buscando o tempo de %1$s…</string>
-    <string name="showing_city">Mostrando %1$s, %2$s.</string>
+    <string name="showing_city">Mostrando %1$s, %2$s. Para trocar, digite outra cidade.</string>
     <string name="offline">Não consegui falar com o Meteora. Confira a internet e tente de novo.</string>
     <string name="widget_choose">Toque para escolher a cidade</string>
     <string name="widget_choose_short">Escolha a cidade</string>
@@ -20,4 +20,76 @@
     <string name="widget_offline_short">Sem dados</string>
     <string name="widget_updated">Atualizado %1$s</string>
     <string name="widget_talkback">%1$s: %2$d graus, %3$s. Umidade %4$s, chance de chuva %5$s, vento %6$s.</string>
+
+    <string name="kinds">Qual widget</string>
+    <string name="no_forecast">Sem dados. Escolha a cidade de novo</string>
+    <string name="kind_gauges">Medidas</string>
+    <string name="kind_activity">Atividades</string>
+    <string name="kind_moon">Lua</string>
+    <string name="kind_tomorrow">Hoje e amanhã</string>
+    <string name="activity_description">O que dá para fazer lá fora e em que horário</string>
+    <string name="moon_description">A fase da lua e se as nuvens deixam ver</string>
+    <string name="tomorrow_description">Quanto amanhã esquenta ou esfria</string>
+
+    <string-array name="activity_run">
+        <item>Correr</item>
+        <item>na rua</item>
+    </string-array>
+    <string-array name="activity_bike">
+        <item>Pedalar</item>
+        <item>no parque</item>
+    </string-array>
+    <string-array name="activity_walk">
+        <item>Caminhar</item>
+        <item>na praça</item>
+    </string-array>
+    <string-array name="activity_dog">
+        <item>Passear com</item>
+        <item>o cachorro</item>
+    </string-array>
+    <string-array name="activity_laundry">
+        <item>Estender</item>
+        <item>roupa</item>
+    </string-array>
+    <string-array name="activity_none">
+        <item>Melhor ficar</item>
+        <item>em casa</item>
+    </string-array>
+    <string name="when_best_now">Melhor agora</string>
+    <string name="when_good_now">Boa hora agora</string>
+    <string name="when_after_rain">Depois da chuva</string>
+    <string name="when_later">Mais tarde</string>
+    <string name="when_careful_now">Agora, com cuidado</string>
+    <string name="when_tomorrow">Amanhã</string>
+    <string name="when_tomorrow_careful">Amanhã, com cuidado</string>
+    <string name="when_none">Hoje e amanhã</string>
+    <string name="hours_until">até as %1$dh</string>
+    <string name="hours_between">das %1$dh às %2$dh</string>
+    <string name="hours_none">Tempo ruim lá fora</string>
+    <string name="activity_talkback">%1$s. %2$s: %3$s %4$s, %5$s.</string>
+
+    <string name="moon_now">Agora</string>
+    <string name="moon_tonight">Hoje à noite</string>
+    <string name="moon_new">Lua nova</string>
+    <string name="moon_waxing">Lua crescente</string>
+    <string name="moon_full">Lua cheia</string>
+    <string name="moon_waning">Lua minguante</string>
+    <string name="moon_lit">%1$d%% iluminada</string>
+    <string name="moon_clear">Céu limpo, %1$d°</string>
+    <string name="moon_some_clouds">Entre nuvens, %1$d°</string>
+    <string name="moon_hidden">Escondida por nuvens</string>
+    <string name="moon_talkback">%1$s. %2$s: %3$s, %4$s. %5$s.</string>
+
+    <string name="tomorrow_cooler">Amanhã, %1$d° mais frio</string>
+    <string name="tomorrow_warmer">Amanhã, %1$d° mais quente</string>
+    <string name="tomorrow_same">Amanhã, igual a hoje</string>
+    <string name="tomorrow_rain_early">Chuva desde cedo</string>
+    <string name="tomorrow_rain_from">Chuva a partir das %1$dh</string>
+    <string name="tomorrow_drizzle_from">Pode garoar a partir das %1$dh</string>
+    <string name="tomorrow_sunny">Sol o dia todo</string>
+    <string name="tomorrow_sun_and_clouds">Sol entre nuvens</string>
+    <string name="tomorrow_cloudy">Céu nublado</string>
+    <string name="day_today">Hoje %1$d°</string>
+    <string name="day_tomorrow">Amanhã %1$d°</string>
+    <string name="tomorrow_talkback">%1$s. %2$s. %3$s.</string>
 </resources>

@@ -27,8 +27,8 @@ final class MeteoraApi {
     static final String SITE = "https://meteora.normaflowapp.com.br";
     private static final int TIMEOUT_MS = 15_000;
     private static final int MAX_BYTES = 1_000_000;
-    /** Horas guardadas, para a hora certa continuar aparecendo sem internet. */
-    private static final int HOURS_AHEAD = 48;
+    /** Dias guardados, para a hora certa continuar aparecendo sem internet. */
+    private static final int DAYS_AHEAD = 3;
 
     private final String base;
 
@@ -54,15 +54,32 @@ final class MeteoraApi {
     Forecast forecast(City city, Instant now) throws IOException {
         try {
             String zone = new JSONObject(station(city)).getString("fusoHorario");
-            LocalDateTime from = LocalDateTime.ofInstant(now, ZoneId.of(zone)).truncatedTo(ChronoUnit.HOURS);
-            String hours = request("GET", "/api/resumos-horarios/previsoes?inicio=" + iso(from)
-                    + "&fim=" + iso(from.plusHours(HOURS_AHEAD)) + "&" + query(city), null);
+            LocalDateTime midnight = LocalDateTime.ofInstant(now, ZoneId.of(zone)).truncatedTo(ChronoUnit.DAYS);
+            String hours = request("GET", period("previsoes", midnight, midnight.plusDays(DAYS_AHEAD), city), null);
+            hours = withPast(hours, city, midnight, midnight.plusDays(1));
             Forecast forecast = new Forecast(hours, zone, live(city), now);
             if (forecast.at(now) == null) throw new IOException("Previsão sem a hora atual");
             return forecast;
         } catch (JSONException | DateTimeException e) {
             throw new IOException("Resposta inesperada", e);
         }
+    }
+
+    /** A previsão só traz da última sincronização em diante; as horas que já passaram vêm do histórico. */
+    private String withPast(String hours, City city, LocalDateTime from, LocalDateTime to) throws JSONException {
+        try {
+            JSONArray all = new JSONArray(request("GET", period("historico", from, to, city), null));
+            JSONArray ahead = new JSONArray(hours);
+            for (int i = 0; i < ahead.length(); i++) all.put(ahead.get(i));
+            return all.toString();
+        } catch (IOException e) {
+            // sem histórico, só a curva de hoje fica incompleta
+            return hours;
+        }
+    }
+
+    private static String period(String kind, LocalDateTime from, LocalDateTime to, City city) throws IOException {
+        return "/api/resumos-horarios/" + kind + "?inicio=" + iso(from) + "&fim=" + iso(to) + "&" + query(city);
     }
 
     /** Leitura atual, a mesma que o site mostra. Cidade recém-cadastrada ainda não tem: vale a previsão. */

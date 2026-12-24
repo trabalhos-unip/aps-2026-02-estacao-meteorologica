@@ -3,6 +3,7 @@ package br.com.aps.meteorologia.widget;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -11,8 +12,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * O que a última atualização trouxe: horas da previsão e leitura atual em JSON, como vieram da API,
- * o fuso da cidade e quando chegou. Leitura e chegada são nulas se não houver.
+ * O que a última atualização trouxe: horas do dia em diante e leitura atual em JSON, como vieram da
+ * API, o fuso da cidade e quando chegou. Leitura e chegada são nulas se não houver.
  */
 record Forecast(String hours, String zone, String live, Instant updatedAt) {
 
@@ -20,25 +21,51 @@ record Forecast(String hours, String zone, String live, Instant updatedAt) {
     private static final Duration LIVE_FOR = Duration.ofMinutes(60);
     private static final Duration CLOCK_SKEW = Duration.ofMinutes(15);
 
+    /** Relógio da cidade. */
+    LocalDateTime clock(Instant now) {
+        return LocalDateTime.ofInstant(now, ZoneId.of(zone));
+    }
+
     /** Medidas de agora na cidade, ou nulo quando a previsão guardada já não cobre esta hora. */
     Reading at(Instant now) {
         try {
-            LocalDateTime time = LocalDateTime.ofInstant(now, ZoneId.of(zone));
+            LocalDateTime time = clock(now);
             JSONObject hour = hourOf(time.truncatedTo(ChronoUnit.HOURS));
             if (hour == null || hour.isNull("temperatura")) return null;
             JSONObject current = freshLive(time);
-            JSONObject source = current == null ? hour : current;
             // a leitura atual não tem chance de chuva, que é sempre da previsão
-            return new Reading(time.getHour(), source.getDouble("temperatura"), rounded(source, "umidadeRelativa"),
-                    rounded(hour, "probabilidadeChuva"), rounded(source, "velocidadeVento"), source.optInt("codigoClima", -1));
+            return reading(time.getHour(), current == null ? hour : current, hour);
         } catch (JSONException | DateTimeException e) {
             return null;
         }
     }
 
+    /** As 24 horas de um dia, com nulo nas que não vieram. */
+    Reading[] day(LocalDate date) {
+        Reading[] day = new Reading[24];
+        try {
+            JSONArray items = new JSONArray(hours);
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.getJSONObject(i);
+                LocalDateTime time = LocalDateTime.parse(item.getString("dataHora"));
+                if (!time.toLocalDate().equals(date) || item.isNull("temperatura")) continue;
+                day[time.getHour()] = reading(time.getHour(), item, item);
+            }
+        } catch (JSONException | DateTimeException e) {
+            return new Reading[24];
+        }
+        return day;
+    }
+
+    private static Reading reading(int clock, JSONObject source, JSONObject hour) throws JSONException {
+        return new Reading(clock, source.getDouble("temperatura"), rounded(source, "umidadeRelativa"),
+                rounded(hour, "probabilidadeChuva"), rounded(source, "velocidadeVento"), source.optInt("codigoClima", -1));
+    }
+
     private JSONObject hourOf(LocalDateTime hour) throws JSONException {
         JSONArray items = new JSONArray(hours);
-        for (int i = 0; i < items.length(); i++) {
+        // do fim para o começo: se histórico e previsão trouxerem a mesma hora, vale a previsão
+        for (int i = items.length() - 1; i >= 0; i--) {
             JSONObject item = items.getJSONObject(i);
             if (hour.equals(LocalDateTime.parse(item.getString("dataHora")))) return item;
         }

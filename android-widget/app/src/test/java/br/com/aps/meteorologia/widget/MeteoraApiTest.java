@@ -30,6 +30,7 @@ public class MeteoraApiTest {
     private boolean registered = true;
     private String hours = HOURS;
     private String live;
+    private String past;
     private final MockWebServer server = new MockWebServer();
     private MeteoraApi api;
 
@@ -43,6 +44,7 @@ public class MeteoraApiTest {
                 if (call.startsWith("GET /api/estacao?") && !registered) return new MockResponse().setResponseCode(404);
                 if (call.contains("/leituras/")) return live == null ? new MockResponse().setResponseCode(404) : new MockResponse().setBody(live);
                 if (call.contains("/sugestoes")) return new MockResponse().setBody("[{\"cidade\":\"São Paulo\",\"estado\":\"PE\"},{\"cidade\":\"São Paulo\",\"estado\":\"PE\"},{\"cidade\":\"São Paulo\",\"estado\":\"PB\"}]");
+                if (call.contains("/historico")) return past == null ? new MockResponse().setResponseCode(500) : new MockResponse().setBody(past);
                 return new MockResponse().setBody(call.contains("/api/estacao") ? STATION : hours);
             }
         });
@@ -56,10 +58,10 @@ public class MeteoraApiTest {
     }
 
     @Test
-    public void asksForTheNextTwoDaysInTheCityClockAndRegistersUse() throws IOException {
+    public void asksForTodayAndTheNextDaysInTheCityClockAndRegistersUse() throws IOException {
         assertEquals(25.0, api.forecast(CITY, NOW).at(NOW).temperature(), 0);
         assertEquals("GET /api/estacao?cidade=S%C3%A3o+Paulo&estado=SP", requests.get(0));
-        assertEquals("GET /api/resumos-horarios/previsoes?inicio=2026-12-24T16:00:00&fim=2026-12-26T16:00:00&cidade=S%C3%A3o+Paulo&estado=SP", requests.get(1));
+        assertEquals("GET /api/resumos-horarios/previsoes?inicio=2026-12-24T00:00:00&fim=2026-12-27T00:00:00&cidade=S%C3%A3o+Paulo&estado=SP", requests.get(1));
     }
 
     @Test
@@ -68,6 +70,16 @@ public class MeteoraApiTest {
         Forecast forecast = api.forecast(CITY, NOW);
         assertEquals(27.2, forecast.at(NOW).temperature(), 0);
         assertEquals(NOW, forecast.updatedAt());
+    }
+
+    @Test
+    public void thePastHoursOfTodayComeFromTheHistoryAndTheForecastWinsOnRepeats() throws IOException {
+        past = "[{\"dataHora\":\"2026-12-24T09:00:00\",\"temperatura\":18.0},{\"dataHora\":\"2026-12-24T16:00:00\",\"temperatura\":1.0}]";
+        Forecast forecast = api.forecast(CITY, NOW);
+        Reading[] today = forecast.day(java.time.LocalDate.parse("2026-12-24"));
+        assertEquals(18.0, today[9].temperature(), 0);
+        assertEquals(25.0, today[16].temperature(), 0);
+        assertEquals(25.0, forecast.at(NOW).temperature(), 0);
     }
 
     @Test
