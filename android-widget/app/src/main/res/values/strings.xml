@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meteora Widget</string>
+    <string name="widget_label">Meteora: medidas do tempo</string>
+    <string name="widget_description">Temperatura, umidade, chuva e vento da sua cidade</string>
+    <string name="city_title">Widget do Meteora</string>
+    <string name="city_label">Cidade</string>
+    <string name="city_hint">Digite o nome da cidade</string>
+    <string name="city_row">%1$s, %2$s</string>
+    <string name="pin">Colocar na tela inicial</string>
+    <string name="pin_manual">Toque e segure um espaço vazio da tela inicial, abra Widgets e procure Meteora.</string>
+    <string name="searching">Procurando…</string>
+    <string name="no_results">Nenhuma cidade encontrada com esse nome.</string>
+    <string name="loading_city">Buscando o tempo de %1$s…</string>
+    <string name="showing_city">Mostrando %1$s, %2$s.</string>
+    <string name="offline">Não consegui falar com o Meteora. Confira a internet e tente de novo.</string>
+    <string name="widget_choose">Toque para escolher a cidade</string>
+    <string name="widget_choose_short">Escolha a cidade</string>
+    <string name="widget_offline">Sem dados. Toque para tentar de novo</string>
+    <string name="widget_offline_short">Sem dados</string>
+    <string name="widget_talkback">%1$s: %2$d graus, %3$s. Umidade %4$s, chance de chuva %5$s, vento %6$s.</string>
+</resources>

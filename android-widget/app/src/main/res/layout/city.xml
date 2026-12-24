@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/table"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            android:fontFamily="@font/sora_semibold"
+            android:text="@string/city_title"
+            android:textColor="@color/ink"
+            android:textSize="26sp" />
+
+        <ImageView
+            android:id="@+id/preview"
+            android:layout_width="match_parent"
+            android:layout_height="164dp"
+            android:layout_marginTop="20dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+
+        <Button
+            android:id="@+id/pin"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/button"
+            android:fontFamily="@font/sora_semibold"
+            android:stateListAnimator="@null"
+            android:text="@string/pin"
+            android:textAllCaps="false"
+            android:textColor="@color/on_accent"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:fontFamily="@font/sora_semibold"
+            android:text="@string/city_label"
+            android:textColor="@color/ink"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/search"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:autofillHints=""
+            android:background="@drawable/field"
+            android:fontFamily="@font/sora_regular"
+            android:hint="@string/city_hint"
+            android:imeOptions="actionSearch|flagNoExtractUi"
+            android:inputType="textCapWords|textNoSuggestions"
+            android:maxLines="1"
+            android:paddingHorizontal="16dp"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/muted"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:fontFamily="@font/sora_regular"
+            android:textColor="@color/muted"
+            android:textSize="14sp" />
+
+        <ListView
+            android:id="@+id/results"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1"
+            android:divider="@color/line"
+            android:dividerHeight="1dp" />
+    </LinearLayout>
+</LinearLayout>
