@@ -89,6 +89,10 @@ button:disabled { opacity: .4; cursor: default; }
 .side { position: absolute; left: 48px; top: 140px; width: 250px; pointer-events: none; animation: enter .7s ease-out; }
 .side button { pointer-events: auto; }
 .side h1 { font-size: 29px; font-weight: 300; line-height: 1.3; }
+.phrase button { padding: 0; border-radius: 0; border-bottom: 2px solid var(--accent); font: inherit; line-height: 1.15; color: inherit; transition: color .2s; }
+.phrase button[data-kind="heat"] { border-color: #f0a81a; }
+.phrase button[aria-pressed="true"] { color: var(--accent); }
+@media (hover: hover) { .phrase button:hover { color: var(--accent); } }
 .side .chips { gap: 6px; margin-top: 26px; }
 .side .chips button { border: 1px solid var(--line); box-shadow: calc(var(--shadow-x) * .07) calc(var(--shadow-y) * .07) 3px var(--shadow); }
 .side .chips button:not([aria-pressed="true"]) { background: var(--panel); }
@@ -210,8 +214,10 @@ a.ghost { color: inherit; text-decoration: none; }
   .side .chips button, .side .ghost { height: 40px; margin: 0; padding: 0 13px; font-size: 13px; white-space: nowrap; }
   .side .chips[data-chips="day"] { width: calc(100% + 32px); margin: 0 -16px -8px; padding: 0 16px 8px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
   .side .chips[data-chips="day"]::-webkit-scrollbar { display: none; }
-  .side:has(.chips[data-chips="day"]) h1 { padding-right: 140px; }
-  .side .ghost[data-action="now"] { position: absolute; top: 2px; right: 0; }
+  .side .phrase[data-long="true"] { font-size: 16px; line-height: 1.2; } /* até três linhas sem empurrar os dias */
+  /* fora de agora, a fileira de dias encolhe e dá lugar ao botão */
+  .side .ghost[data-action="now"] { position: absolute; bottom: 0; right: 0; }
+  .side:has(.ghost[data-action="now"]:not([hidden])) .chips { width: calc(100% - 128px); }
   .side:has(.average) .chips { gap: 4px; }
   .side:has(.average) :is(.chips button, .ghost) { padding: 0 11px; }
   .side .ghost[data-action="table"] { margin-left: auto; }

@@ -66,13 +66,44 @@ test("as últimas 24 horas terminam agora e começam ontem", () => {
   assert.equal(list.at(-1).title, "Hoje, às 19h");
 });
 
-test("ícone e frase seguem o código do tempo e a chance de chuva", () => {
+test("o ícone segue o código do tempo e a chance de chuva", () => {
   assert.equal(weather.iconFor({ clock: 22, code: 0, rainChance: 0 }), "clear-night");
   assert.equal(weather.iconFor({ clock: 12, code: 3, rainChance: 10 }), "overcast-day");
   assert.equal(weather.iconFor({ clock: 12, code: 95, rainChance: 10 }), "thunderstorms-day-rain");
   assert.equal(weather.iconFor({ clock: 12, code: null, rainChance: 60 }), "overcast-day-rain");
-  assert.equal(weather.phraseFor(hour("", { rainChance: 60 })), "Pode chover. Leve o guarda-chuva.");
-  assert.equal(weather.phraseFor(hour("", { rainMm: 1 }), true), "Teve chuva nesta hora.");
+});
+
+const summaryDay = (date, values = {}) => day(date, clock => ({ date, clock, ...(typeof values === "function" ? values(clock) : values) }));
+const say = (values, offset, start) => weather.daySummary(summaryDay("2026-12-24", values), offset, start).map(part => part.text ?? part).join("");
+
+test("a frase resume o dia e leva às horas citadas", () => {
+  const values = clock => ({ temperature: clock === 14 ? 31 : 20, rainChance: clock >= 16 && clock < 19 ? 70 : 5 });
+  assert.equal(say(values), "Sol e calor hoje, até 31° à tarde. Depois, chuva das 16h às 19h.");
+  assert.deepEqual(weather.daySummary(summaryDay("2026-12-24", values)).filter(part => part.text).map(({ clock, kind }) => [clock, kind]), [[14, "heat"], [16, "rain"]]);
+});
+
+test("a frase de hoje não conta horas que já passaram", () => {
+  const values = clock => ({ temperature: clock === 14 ? 31 : 30 - clock / 2, rainChance: clock === 16 ? 70 : 0 });
+  assert.equal(say(values, 0, 20), "Céu limpo esta noite, com mínima de 19°.");
+  assert.equal(say(values, 0, 23), "Céu limpo esta noite, com mínima de 19°.");
+});
+
+test("a frase diz o dia certo e varia com a chuva", () => {
+  const rain = (start, end, code = 61) => clock => ({ temperature: clock === 13 ? 25 : 18, code: clock >= start && clock < end ? code : 2 });
+  assert.equal(say(rain(0, 0), 1), "Sol entre nuvens amanhã, até 25° à tarde.");
+  assert.equal(weather.daySummary(summaryDay("2026-12-26"), 2)[0], "Sol no sábado");
+  assert.equal(weather.daySummary(summaryDay("2026-12-28"), 4)[0], "Sol na segunda");
+  assert.equal(say(rain(0, 8)), "Sol entre nuvens hoje, até 25° à tarde. Chuva até as 8h.");
+  assert.equal(say(rain(9, 11)), "Sol entre nuvens hoje, até 25° à tarde. Chuva das 9h às 11h.");
+  assert.equal(say(rain(15, 16, 95)), "Sol entre nuvens hoje, até 25° à tarde. Depois, trovoada por volta das 15h.");
+  assert.equal(say(rain(20, 24)), "Sol entre nuvens hoje, até 25° à tarde. Depois, chuva a partir das 20h.");
+  assert.equal(say(rain(6, 19), 1), "Chuva amanhã, quase o dia todo, até 25° à tarde.");
+  assert.equal(say(clock => ({ rainChance: clock === 8 || clock === 15 ? 60 : 0 })), "Sol hoje, até 20° de madrugada. Pancadas de chuva entre 8h e 16h.");
+  assert.equal(say(clock => ({ temperature: clock === 13 ? 25 : 18, rainChance: clock === 15 ? 30 : 0 })), "Sol hoje, até 25° à tarde. Talvez garoa por volta das 15h.");
+});
+
+test("dia sem temperatura não inventa resumo", () => {
+  assert.equal(say({ temperature: null }), "Sem dados para este dia.");
 });
 
 test("níveis de vento seguem as faixas do INMET", () => {

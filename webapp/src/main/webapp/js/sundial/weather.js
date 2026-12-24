@@ -196,16 +196,87 @@ export function humidityText(value) {
   return value >= 80 ? "Ar bem úmido" : value > 30 ? "Ar confortável" : value > 20 ? "Ar seco" : "Ar muito seco";
 }
 
-export function phraseFor(hour, past = false) {
-  const chance = hour.rainChance ?? 0, wet = (hour.rainMm ?? 0) > 0;
-  if (!isNumber(hour.temperature)) return "Sem dados para esta hora.";
-  if (past) return wet ? "Teve chuva nesta hora." : hour.temperature >= 29 ? "Fez calor forte." : "O tempo ficou firme.";
-  if (STORM.includes(hour.code)) return "Risco de trovoada. Fique em lugar coberto.";
-  if (chance >= 50 || RAIN.includes(hour.code)) return "Pode chover. Leve o guarda-chuva.";
-  if (chance >= 25 || DRIZZLE.includes(hour.code)) return "Talvez uma garoa passageira.";
-  const sky = { 0: "Céu limpo", 1: "Céu quase limpo", 2: "Céu entre nuvens", 3: "Céu nublado", 45: "Neblina", 48: "Neblina" }[hour.code] || "Tempo firme";
-  if (hour.temperature >= 29) return `Calor forte, ${sky.toLowerCase()}.`;
-  return isNumber(hour.humidity) ? `${sky}, ${humidityText(hour.humidity).toLowerCase()}.` : `${sky}.`;
+// ---- resumo do dia: a frase da tela Agora ----
+
+const HOT = 29, COLD = 15, EVENING = 18;
+const isWet = hour => (hour.rainChance ?? 0) >= 50 || RAIN.includes(hour.code) || STORM.includes(hour.code);
+const isDrizzly = hour => (hour.rainChance ?? 0) >= 25 || DRIZZLE.includes(hour.code);
+const from = clock => `${clock > 1 ? "das" : "da"} ${clock}h`;
+const until = clock => `${clock > 1 ? "às" : "à"} ${clock}h`;
+const since = clock => `a partir ${from(clock)}`;
+const around = clock => `por volta ${from(clock)}`;
+const dayPart = clock => (clock < 6 ? "de madrugada" : clock < 12 ? "de manhã" : clock < EVENING ? "à tarde" : "à noite");
+const pick = (hours, better) => hours.reduce((found, hour) => (better(hour, found) ? hour : found));
+
+/** "hoje", "amanhã", "na sexta", "no sábado". */
+function whenText(date, offset) {
+  if (offset < 2) return offset ? "amanhã" : "hoje";
+  const name = weekday(date).toLowerCase();
+  return `${name === "sábado" || name === "domingo" ? "no" : "na"} ${name}`;
+}
+
+/** O céu que mais se repete nas horas sem chuva. */
+function skyOf(hours) {
+  const count = { clear: 0, clouds: 0, overcast: 0, fog: 0 };
+  for (const { code } of hours) count[FOG.includes(code) ? "fog" : code === 3 ? "overcast" : code === 2 ? "clouds" : "clear"]++;
+  return Object.keys(count).reduce((found, name) => (count[name] > count[found] ? name : found));
+}
+
+const DAY_SKY = { clear: "Sol", clouds: "Sol entre nuvens", overcast: "Céu nublado", fog: "Neblina" };
+const NIGHT_SKY = { clear: "Céu limpo", clouds: "Céu entre nuvens", overcast: "Céu nublado", fog: "Neblina" };
+
+function dayLead(sky, max) {
+  if (max >= HOT) return sky === "clear" ? "Sol e calor" : `Calor e ${DAY_SKY[sky].toLowerCase()}`;
+  return max <= COLD ? `Frio e ${DAY_SKY[sky].toLowerCase()}` : DAY_SKY[sky];
+}
+
+/** Trechos seguidos de chuva; uma hora seca no meio não separa dois trechos. */
+function wetSpells(hours) {
+  const spells = [];
+  for (const hour of hours.filter(isWet)) {
+    const last = spells.at(-1);
+    if (last && hour.clock - last.end <= 1) last.end = hour.clock + 1;
+    else spells.push({ start: hour.clock, end: hour.clock + 1 });
+  }
+  return spells;
+}
+
+function rainParts(hours, warmest) {
+  const spells = wetSpells(hours);
+  if (!spells.length) {
+    const drizzly = hours.filter(isDrizzly);
+    if (!drizzly.length) return [];
+    const { clock } = pick(drizzly, (hour, found) => (hour.rainChance ?? 0) > (found.rainChance ?? 0));
+    return [" Talvez ", { text: "garoa", clock, kind: "rain" }, ` ${around(clock)}.`];
+  }
+  const { start } = spells[0], { end } = spells.at(-1), storm = hours.some(hour => STORM.includes(hour.code));
+  const name = storm ? "trovoada" : "chuva", rain = text => ({ text, clock: start, kind: "rain" });
+  const title = name[0].toUpperCase() + name.slice(1);
+  if (spells.length > 1) return [" ", rain(storm ? "Trovoadas" : "Pancadas de chuva"), ` entre ${start}h e ${end === 24 ? "meia-noite" : `${end}h`}.`];
+  if (start === hours[0].clock) return [" ", rain(title), end === 24 ? " até o fim do dia." : ` até ${end > 1 ? "as" : "a"} ${end}h.`];
+  const time = end === 24 ? since(start) : end - start === 1 ? around(start) : `${from(start)} ${until(end)}`;
+  return start > warmest ? [" Depois, ", rain(name), ` ${time}.`] : [" ", rain(title), ` ${time}.`];
+}
+
+/**
+ * Resume um dia da previsão em até duas frases, contando só as horas que ainda faltam.
+ * Devolve pedaços: texto puro, ou { text, clock, kind } para o trecho que leva à hora citada.
+ */
+export function daySummary(hours, offset = 0, startClock = 0) {
+  const left = hours.slice(startClock).filter(hour => isNumber(hour.temperature));
+  if (!left.length) return ["Sem dados para este dia."];
+  const evening = left[0].clock >= EVENING, when = evening && offset === 0 ? "esta noite" : whenText(left[0].date, offset);
+  const daytime = left.filter(hour => evening || !isNight(hour.clock)), dry = daytime.filter(hour => !isWet(hour));
+  const warmest = pick(left, (hour, found) => hour.temperature > found.temperature), coldest = pick(left, (hour, found) => hour.temperature < found.temperature);
+  const degrees = (hour, kind) => ({ text: `${formatNumber(hour.temperature, 0)}°`, clock: hour.clock, kind });
+  const temperature = evening ? [", com mínima de ", degrees(coldest, "cold"), "."] : [", até ", degrees(warmest, "heat"), ` ${dayPart(warmest.clock)}.`];
+
+  if (dry.length <= daytime.length * .4) {
+    const wet = left.find(isWet), storm = left.some(hour => STORM.includes(hour.code));
+    return [{ text: storm ? "Trovoadas" : "Chuva", clock: wet.clock, kind: "rain" }, evening ? ` ${when}` : ` ${when}, quase o dia todo`, ...temperature];
+  }
+  const sky = skyOf(dry), lead = evening ? NIGHT_SKY[sky] : dayLead(sky, warmest.temperature);
+  return [`${lead} ${when}`, ...temperature, ...rainParts(left, evening ? 24 : warmest.clock)];
 }
 
 // Faixas dos avisos de vendaval do INMET. Abaixo de 40 km/h não há aviso: o azul é escolha nossa.
