@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- do Android 14 em diante, agendar um trabalho que espera a internet sem isto derruba o app -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- a atualização periódica volta sozinha depois de reiniciar o celular -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 

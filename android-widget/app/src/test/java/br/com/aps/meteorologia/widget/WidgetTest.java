@@ -103,6 +103,15 @@ public class WidgetTest {
         assertNull(scheduler.getPendingJob(RefreshJob.TICK));
     }
 
+    /** O simulador dos testes não confere permissões; no Android 14+, a falta delas fecha o app ao agendar. */
+    @Test
+    public void declaresThePermissionsTheScheduleNeeds() throws android.content.pm.PackageManager.NameNotFoundException {
+        List<String> declared = List.of(app.getPackageManager()
+                .getPackageInfo(app.getPackageName(), android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions);
+        assertTrue(declared.containsAll(List.of(android.Manifest.permission.INTERNET,
+                android.Manifest.permission.ACCESS_NETWORK_STATE, android.Manifest.permission.RECEIVE_BOOT_COMPLETED)));
+    }
+
     @Test
     public void anOlderVersionsScheduleIsReplaced() {
         JobScheduler scheduler = app.getSystemService(JobScheduler.class);
