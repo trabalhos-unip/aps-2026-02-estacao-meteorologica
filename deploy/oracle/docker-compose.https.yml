@@ -14,6 +14,12 @@ services:
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped
+    # O registro de falhas pode ter o IP de visitantes: o limite apaga os mais antigos.
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
     environment:
       CADDY_DOMAIN: ${CADDY_DOMAIN}
     depends_on:

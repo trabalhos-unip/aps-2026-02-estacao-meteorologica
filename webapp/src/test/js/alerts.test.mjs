@@ -136,3 +136,21 @@ test("se o servidor esqueceu o aparelho, o teste refaz o cadastro e pede de novo
   assert.deepEqual(page.calls.map(call => call[0]), ["put", "test", "put", "test"]);
   assert.match(page.messages.at(-1), /a caminho/);
 });
+
+test("apagar dados tira o cadastro do servidor mesmo com as notificações bloqueadas", async () => {
+  const page = browser(), alerts = await page.start();
+  await alerts.turnOn();
+  (await (await navigator.serviceWorker.getRegistration()).pushManager.getSubscription()).unsubscribe(); // o navegador esquece a inscrição ao bloquear
+  Notification.permission = "denied";
+  assert.equal(await alerts.erase(), true);
+  assert.deepEqual(page.calls.at(-1), ["delete", "https://push/1"]);
+  assert.equal(page.storage.size, 0);
+});
+
+test("se o servidor não responder, apagar dados avisa e guarda o endereço para tentar de novo", async () => {
+  const page = browser({ failCancel: true }), alerts = await page.start();
+  await alerts.turnOn();
+  assert.equal(await alerts.erase(), false);
+  assert.equal(page.messages.at(-1), "sem rede");
+  assert.equal(page.storage.size, 1);
+});

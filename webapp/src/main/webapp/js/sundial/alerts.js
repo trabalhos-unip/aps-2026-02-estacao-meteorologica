@@ -77,11 +77,12 @@ export function setupAlerts({ api, getPlace, onChange, notify, showGuide }) {
   }
 
   async function unregister() {
-    const registration = await navigator.serviceWorker.getRegistration(WORKER), subscription = await registration?.pushManager.getSubscription();
-    if (subscription) {
-      await api.cancelar(subscription.endpoint); // primeiro o servidor: se falhar, a pessoa ainda vê os alertas ligados
-      await subscription.unsubscribe();
-    }
+    const registration = supported ? await navigator.serviceWorker.getRegistration(WORKER) : null;
+    const subscription = await registration?.pushManager.getSubscription();
+    // quem bloqueou as notificações já não tem inscrição no navegador, mas o servidor ainda guarda o endereço
+    const endpoint = subscription?.endpoint ?? saved?.signature?.split("|")[0];
+    if (endpoint) await api.cancelar(endpoint); // primeiro o servidor: se falhar, a pessoa ainda vê os alertas ligados
+    await subscription?.unsubscribe();
     saved = null;
     writeSaved(null);
   }
@@ -114,6 +115,13 @@ export function setupAlerts({ api, getPlace, onChange, notify, showGuide }) {
     },
 
     turnOff: () => run(async () => { await unregister(); notify("Alertas desligados"); }),
+
+    /** Apaga o cadastro no servidor e no navegador. Devolve false se não conseguiu; o motivo já foi mostrado. */
+    async erase() {
+      let erased = false;
+      await run(async () => { await unregister(); erased = true; });
+      return erased;
+    },
 
     toggle: kind => run(async () => {
       if (!saved) return;

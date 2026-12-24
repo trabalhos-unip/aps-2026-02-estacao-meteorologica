@@ -22,6 +22,11 @@ public class PaginaWebController {
         return "forward:/index.html";
     }
 
+    @GetMapping("/privacidade")
+    public String abrirPrivacidade() {
+        return "forward:/privacidade.html";
+    }
+
     @GetMapping("/simulacoes")
     public String redirecionarSimulacoes() {
         return "redirect:/";

@@ -10,6 +10,7 @@ import { readChosenCity, saveChosenCity } from "./chosen-city.js";
 import { setupCityDialog } from "./city-dialog.js";
 import { isAndroid, setupInstall } from "./install.js";
 import { setupAlerts } from "./alerts.js";
+import { eraseDeviceData } from "./device-data.js";
 import { Scene } from "./scene.js";
 import { View, routeOf, tabOf } from "./view.js";
 import { ACTIVITIES, bestWindow, describe, gauges, toSample, windowText } from "./activities/rules.js";
@@ -96,7 +97,8 @@ function render() {
   view.theme(isDark(item));
   view.show({
     data: ready && !settings && !activities, now: ready && now, activities: ready && activities, history, settings, install: install.available, ...alertFlags(),
-    away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), credit: ready && now && measure !== "wind",
+    away: state.forecastIndex !== null, hasHistory: Boolean(model?.history.length), 
+    sourceCredit: ready && !settings && state.saved.mode === "real", moonCredit: now && measure !== "wind",
     empty: !ready && !settings, canRetry: state.status !== "loading",
   });
   view.front.hidden = view.back.hidden = !ready && !settings; // sem dados, fica só a cor de fundo do tema
@@ -261,6 +263,15 @@ function goTo(tab, push = true) {
   render();
 }
 
+/** Se o servidor não apagar o cadastro dos alertas, nada é apagado aqui: sem o endereço, não daria para tentar de novo. */
+async function eraseEverything() {
+  view.erase.close();
+  if (!await alerts.erase()) return; // o próprio módulo já mostrou o motivo
+  if (!eraseDeviceData()) { view.toast("Este navegador não permitiu apagar os dados."); return; }
+  view.toast("Dados apagados deste aparelho");
+  setTimeout(() => location.reload(), 1500); // recomeça sem nada na memória da página
+}
+
 const openCities = setupCityDialog(view.cities, changeCity, () => state.station && { city: state.station.city, uf: state.station.state });
 const actions = {
   city: openCities,
@@ -269,6 +280,8 @@ const actions = {
   alertsTest: () => void alerts.sendTest(),
   alertsOff: () => void alerts.turnOff(),
   alertsPopup: () => view.popupGuide.showModal(),
+  erase: () => view.erase.showModal(),
+  eraseConfirm: () => void eraseEverything(),
   now: () => { state.forecastIndex = null; render(); },
   previousDay: () => step(-24),
   nextDay: () => step(24),

@@ -33,7 +33,7 @@ function desktopLayout(w, h) {
 
 function phoneLayout(w, h, { tab, measure }) {
   const top = 175, compact = h < COMPACT, wind = measure === "wind";
-  const bottom = h - 86; // as medidas ocupam a faixa de baixo
+  const bottom = h - 98; // as medidas e o crédito dos dados ocupam a faixa de baixo
   const ruler = { y: bottom - 34, step: 62, font: 13, visible: !compact };
   // relógio: o maior que couber entre os dias e a régua
   const floor = tab === "now" && ruler.visible ? bottom - 69 : bottom - 6;

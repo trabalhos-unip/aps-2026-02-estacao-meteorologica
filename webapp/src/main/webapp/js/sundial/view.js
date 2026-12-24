@@ -99,10 +99,15 @@ const TEMPLATE = `
         <p class="muted field-label">Alertas do tempo</p>
         <div data-show="alertsOn">${chips("alertKind", "Tipos de alerta", ALERT_KINDS)}<button type="button" class="ghost" data-action="alertsTest">Enviar aviso de teste</button> <button type="button" class="ghost" data-action="alertsOff">Desligar alertas</button>
           <button type="button" class="link" data-action="alertsPopup" data-show="alertsPopup" aria-haspopup="dialog">O aviso não abre em pop-up?</button></div>
-        <button type="button" class="ghost" data-action="alertsOn" data-show="alertsOff">Ligar alertas</button>
+        <div data-show="alertsOff"><button type="button" class="ghost" data-action="alertsOn">Ligar alertas</button>
+          <p class="muted note">Ao ligar, guardamos o endereço de notificação deste navegador, a cidade e os tipos escolhidos, só para enviar os avisos. <a href="/privacidade#alertas">Saiba mais</a></p></div>
         <p class="muted" data-show="alertsBlocked">Bloqueados neste aparelho. Libere as notificações do Meteora nos ajustes do navegador.</p>
+        <p class="muted note">A previsão pode falhar. Em emergência, ligue 199, da Defesa Civil.</p>
       </div>
-      <div data-show="install" hidden><p class="muted field-label">Aplicativo</p><button type="button" class="ghost" data-action="install">Instalar Meteora</button></div>
+      <div class="stack">
+        <div data-show="install" hidden><p class="muted field-label">Aplicativo</p><button type="button" class="ghost" data-action="install">Instalar Meteora</button></div>
+        ${field("Privacidade", `<div class="row"><a class="ghost" href="/privacidade">Política de privacidade</a><button type="button" class="ghost" data-action="erase" aria-haspopup="dialog">Apagar dados deste aparelho</button></div>`)}
+      </div>
     </div>
     <button type="button" class="primary" data-action="save">Salvar ajustes</button>
   </section>
@@ -113,7 +118,7 @@ const TEMPLATE = `
     <button type="button" class="ghost" data-action="retry" data-show="canRetry">Tentar de novo</button>
   </div>
 
-  <p class="credit muted" data-show="credit">Lua: foto do Pexels, com a fase real de cada data.</p>
+  <p class="credit muted" data-show="sourceCredit">Dados do tempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a><span data-show="moonCredit">. Lua: foto do Pexels, com a fase real de cada data.</span></p>
   <p class="toast" role="status" hidden></p>
 
   <dialog class="panel records" aria-labelledby="records-title">
@@ -143,6 +148,12 @@ const TEMPLATE = `
     <p class="muted note">Os nomes mudam um pouco de um celular para outro. No fim, envie um aviso de teste para conferir.</p>
   </dialog>
 
+  <dialog class="panel erase" aria-labelledby="erase-title">
+    <h2 id="erase-title">Apagar dados deste aparelho?</h2>
+    <p class="note">Os alertas são desligados e o cadastro deles sai do servidor. A cidade, as cidades recentes e os ajustes salvos neste navegador também são apagados.</p>
+    <div class="row end"><button type="button" class="ghost" data-close>Cancelar</button><button type="button" class="primary" data-action="eraseConfirm">Apagar</button></div>
+  </dialog>
+
   <dialog class="cities" aria-label="Trocar cidade">
     <label class="city-search">${strokeIcon(SEARCH, 18)}<input type="text" role="combobox" aria-label="Buscar cidade brasileira" aria-autocomplete="list" aria-expanded="true" aria-controls="city-options" placeholder="Buscar cidade" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
     <p class="muted hint" role="status"></p>
@@ -158,6 +169,7 @@ export class View {
     this.records = root.querySelector(".records");
     this.guide = root.querySelector(".guide");
     this.popupGuide = root.querySelector(".popup-guide");
+    this.erase = root.querySelector(".erase");
     this.cities = root.querySelector(".cities");
     this.toastBox = root.querySelector(".toast");
     root.querySelectorAll("dialog").forEach(dialog => {
@@ -173,7 +185,7 @@ export class View {
     window.addEventListener("resize", () => this.fit());
   }
 
-  get dialogOpen() { return this.records.open || this.cities.open || this.guide.open || this.popupGuide.open; }
+  get dialogOpen() { return this.records.open || this.cities.open || this.guide.open || this.popupGuide.open || this.erase.open; }
 
   /** Ajusta a tela inteira à janela, para nada ficar fora da vista. */
   fit() {

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9eff8">
+  <meta name="description" content="O que o Meteora guarda, para que usa e como apagar.">
+  <title>Privacidade · Meteora</title>
+  <link rel="icon" href="/img/favicon.svg?v=20261223-10" type="image/svg+xml">
+  <script>
+    // Mesmo tema escolhido em Ajustes, aplicado antes de desenhar a página.
+    try {
+      const { theme } = JSON.parse(localStorage.getItem("meteora-ui-preferences") || "{}"), hour = new Date().getHours();
+      document.documentElement.dataset.theme = theme === "escuro" || (theme !== "claro" && (hour < 6 || hour >= 19)) ? "dark" : "light";
+    } catch { document.documentElement.dataset.theme = "light"; }
+  </script>
+  <link rel="stylesheet" href="/css/sundial.css">
+  <link rel="stylesheet" href="/css/privacy.css">
+</head>
+<body>
+  <main class="privacy">
+    <a class="ghost" href="/configuracoes">Voltar para Ajustes</a>
+    <h1>Privacidade</h1>
+    <p class="lead">O Meteora mostra o tempo sem pedir cadastro. Não usamos cookies, anúncios nem ferramentas que acompanham você.</p>
+
+    <h2>No seu navegador</h2>
+    <p>A cidade escolhida, as cidades recentes, os ajustes e os tipos de alerta ficam salvos no seu aparelho, para o site abrir do jeito que você deixou. Eles ficam lá até você apagar. O servidor recebe a cidade para buscar a previsão, mas não registra quem a pediu.</p>
+
+    <h2 id="alertas">Se você ligar os alertas</h2>
+    <p>Com a sua permissão, guardamos no servidor o endereço de notificação do seu navegador, as chaves que protegem o envio, a cidade, os tipos de alerta e as datas do cadastro. Usamos isso só para enviar os avisos.</p>
+    <p>O cadastro é apagado quando você desliga os alertas em Ajustes. Se você apenas bloquear as notificações no navegador, ele é apagado quando o serviço de notificações informar que o endereço venceu, ou antes, se você usar “Apagar dados deste aparelho”.</p>
+
+    <h2>Segurança</h2>
+    <p>Quando você liga, muda ou testa os alertas, o servidor usa seu endereço IP por pouco tempo para evitar abusos, sem gravá-lo no banco. Se houver uma falha, o IP também pode aparecer no registro de erros, que tem tamanho limitado e apaga os mais antigos.</p>
+
+    <h2>Quem participa</h2>
+    <ul>
+      <li><b>Oracle:</b> hospeda o site e o banco de dados.</li>
+      <li><b>Google, Apple, Mozilla ou Microsoft:</b> entregam os alertas, conforme o seu navegador, e podem tratar dados fora do Brasil.</li>
+      <li><b>Open-Meteo:</b> fornece os dados do tempo. Recebe do nosso servidor só a cidade ou o texto da busca, nunca o seu IP.</li>
+    </ul>
+
+    <h2>Seus direitos</h2>
+    <p>Você pode pedir para saber o que guardamos, corrigir ou apagar seus dados e retirar a permissão dos alertas quando quiser. Em Ajustes, “Apagar dados deste aparelho” apaga tudo na hora. Para outros pedidos, escreva para o contato abaixo; usamos o seu e-mail só para responder. Se não resolvermos, você pode procurar a <a href="https://www.gov.br/anpd/" rel="noopener">ANPD</a>.</p>
+
+    <h2>Responsável e contato</h2>
+    <p>Leonardo Emanuel Marques Cardoso Santos<br><a href="mailto:contato@normaflowapp.com.br">contato@normaflowapp.com.br</a></p>
+
+    <h2>Sobre a previsão</h2>
+    <p>Os dados do tempo são da <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>, com licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" rel="noopener">CC BY 4.0</a>. O Meteora arredonda os valores e calcula médias e resumos. A previsão pode falhar e não substitui avisos oficiais. Em emergência, ligue 199, da Defesa Civil.</p>
+
+    <p class="muted">Atualizada em 24 de dezembro de 2026.</p>
+  </main>
+</body>
+</html>

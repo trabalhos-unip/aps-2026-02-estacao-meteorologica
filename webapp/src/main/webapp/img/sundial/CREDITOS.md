@@ -1,3 +1,4 @@
+- Dados do tempo: Open-Meteo (https://open-meteo.com), licença CC BY 4.0. O Meteora arredonda os valores e calcula médias e resumos.
 - Ícones `.svg`: Meteocons, de Bas Milius, licença MIT (npm `@meteocons/svg`).
 - `moon.webp`: foto do Pexels, recortada. A fase é desenhada por cima em `js/sundial/light.js`.
 - Imagens dos alertas em `/img/alerts`: Fluent Emoji 3D, da Microsoft, licença MIT, sobre fundo próprio.
