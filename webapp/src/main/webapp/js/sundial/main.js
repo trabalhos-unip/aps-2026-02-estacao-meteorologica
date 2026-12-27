@@ -1,8 +1,8 @@
 // Ponto de entrada: guarda o estado, busca os dados e liga os eventos ao desenho e aos textos.
 import { alertasApi, estacaoApi } from "../api.js?v=20261223-10";
 import {
-  MEASURES, buildForecast, buildHistory, forecastDays, formatMeasure, formatNumber, humidityText,
-  iconFor, isNight, phraseFor, stationNow, summarize, windText,
+  MEASURES, buildForecast, buildHistory, daySummary, forecastDays, formatMeasure, formatNumber, humidityText,
+  iconFor, isNight, stationNow, summarize, windText,
 } from "./weather.js";
 import { loadReal, loadSimulated, loadStation } from "./source.js";
 import { readPreferences, savePreferences } from "./preferences.js";
@@ -123,9 +123,11 @@ function render() {
   view.choose("measure", measure);
 
   if (now) {
-    view.text({ phrase: phraseFor(item, forecastIndex() < model.nowIndex) });
+    const day = Math.floor(forecastIndex() / 24), first = day * 24;
+    view.phrase(daySummary(model.forecast.slice(first, first + 24), day, day ? 0 : model.nowIndex).map(part => (part.text ? { ...part, index: first + part.clock } : part)));
+    view.choose("hour", forecastIndex());
     view.options("day", model.days);
-    view.choose("day", Math.floor(forecastIndex() / 24));
+    view.choose("day", day);
   }
   if (history) {
     const { average, min, max } = summarize(model.history, measure);
@@ -301,6 +303,7 @@ const choices = {
   measure: value => { state.measure = value; },
   activity: value => { state.activity = value; },
   day: value => { const day = Number(value); state.forecastIndex = day === 0 ? null : day * 24 + forecastIndex() % 24; },
+  hour: value => { state.forecastIndex = Number(value) === model.nowIndex ? null : Number(value); }, // trecho da frase do dia
   range: value => { Object.assign(state, { range: value, historyIndex: null, page: 0 }); },
   interval: value => { state.draft.interval = value; },
   mode: value => { state.draft.mode = value; },

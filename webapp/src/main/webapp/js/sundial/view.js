@@ -55,7 +55,7 @@ const TEMPLATE = `
   <div class="measures" data-chips="measure" data-show="data" role="group" aria-label="Medida"></div>
 
   <section class="side" data-show="now">
-    <h1 data-text="phrase"></h1>
+    <h1 class="phrase" data-chips="hour"></h1>
     ${chips("day", "Dia")}
     <button type="button" class="ghost" data-action="now" data-show="away">Voltar para agora</button>
   </section>
@@ -228,6 +228,21 @@ export class View {
     box.replaceChildren(...list.map((label, index) => {
       const button = document.createElement("button");
       button.type = "button"; button.dataset.value = index; button.textContent = label;
+      return button;
+    }));
+  }
+
+  /** Frase do dia: texto e, nos trechos com hora, um botão que leva o relógio até ela. */
+  phrase(parts) {
+    const box = this.root.querySelector(".phrase"), key = JSON.stringify(parts);
+    if (box.dataset.key === key) return; // não recria os botões, para o foco do teclado continuar no lugar
+    box.dataset.key = key;
+    box.dataset.long = parts.reduce((length, part) => length + (part.text ?? part).length, 0) > 76; // no celular, passa de duas linhas
+    box.replaceChildren(...parts.map(part => {
+      if (typeof part === "string") return part;
+      const button = document.createElement("button");
+      button.type = "button"; button.dataset.value = part.index; button.dataset.kind = part.kind; button.textContent = part.text;
+      button.setAttribute("aria-label", `${part.text}, ver ${part.clock}h no relógio`);
       return button;
     }));
   }
