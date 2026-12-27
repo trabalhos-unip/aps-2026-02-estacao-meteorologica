@@ -268,6 +268,7 @@ no modo de compatibilidade com MySQL, e o cliente da API é testado com um servi
 compartilhado/  Entidades, interfaces de persistência, DAOs Hibernate e configurações compartilhadas
 collector/      Fontes meteorológicas, normalização dos dados, conversor e serviço de coleta
 webapp/         Servlet, serviço de consulta e interface HTML/CSS/JavaScript
+android-widget/ App Android com os widgets da tela inicial (projeto Gradle separado do Maven)
 database/       Schema atual, migração da estrutura antiga e dados de teste
 docs/           Arquitetura, modelo de dados, planejamento, testes e evidências
 scripts/        Guias detalhados para executar o collector e o webapp
