@@ -12,6 +12,7 @@ import android.text.TextWatcher;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ListView;
@@ -61,8 +62,25 @@ public final class CityActivity extends Activity {
         search.addTextChangedListener(new TypingWatcher());
         findViewById(R.id.pin).setOnClickListener(view -> pin());
         offerKinds();
+        findViewById(R.id.battery).setOnClickListener(view -> {
+            if (!BatteryLimits.open(this)) status.setText(R.string.battery_manual);
+        });
         showCurrent();
         if (store.city() != null) RefreshJob.fetchSoon(this);
+    }
+
+    /** Volta de uma tela de bateria: o passo já feito some. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (search.length() == 0) offerBattery();
+    }
+
+    private void offerBattery() {
+        BatteryLimits.Step step = store.city() == null ? BatteryLimits.Step.DONE : BatteryLimits.next(this);
+        Button battery = findViewById(R.id.battery);
+        battery.setVisibility(step == BatteryLimits.Step.DONE ? View.GONE : View.VISIBLE);
+        battery.setText(step == BatteryLimits.Step.SAMSUNG_LIST ? R.string.battery_samsung : R.string.battery_allow);
     }
 
     @Override
@@ -91,6 +109,7 @@ public final class CityActivity extends Activity {
         boolean canPin = city != null && widgetId == AppWidgetManager.INVALID_APPWIDGET_ID;
         findViewById(R.id.pin).setVisibility(canPin ? View.VISIBLE : View.GONE);
         findViewById(R.id.kinds_row).setVisibility(canPin ? View.VISIBLE : View.GONE);
+        offerBattery();
     }
 
     private void offerKinds() {
@@ -112,6 +131,7 @@ public final class CityActivity extends Activity {
     private void makeRoomForResults() {
         findViewById(R.id.preview).setVisibility(View.GONE);
         findViewById(R.id.kinds_row).setVisibility(View.GONE);
+        findViewById(R.id.battery).setVisibility(View.GONE);
         findViewById(R.id.pin).setVisibility(View.GONE);
     }
 

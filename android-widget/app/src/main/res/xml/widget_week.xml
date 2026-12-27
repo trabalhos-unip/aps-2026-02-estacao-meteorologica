@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- updatePeriodMillis fica em 0: quem atualiza é o RefreshJob, a cada 15 minutos -->
+<!-- os 30 minutos são reserva do RefreshJob: quem dispara é o próprio Android, mesmo com o app suspenso -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/week_description"
@@ -12,6 +12,6 @@
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
     tools:targetApi="s" />

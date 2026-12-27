@@ -21,6 +21,9 @@
     <string name="widget_updated">Atualizado %1$s</string>
     <string name="widget_talkback">%1$s: %2$d graus, %3$s. Umidade %4$s, chance de chuva %5$s, vento %6$s.</string>
 
+    <string name="battery_allow">Permitir atualização automática</string>
+    <string name="battery_samsung">Adicionar aos que nunca suspendem</string>
+    <string name="battery_manual">Abra Configurações, Bateria, Limites de uso em segundo plano</string>
     <string name="kinds">Qual widget</string>
     <string name="no_forecast">Sem dados. Escolha a cidade de novo</string>
     <string name="kind_gauges">Medidas</string>

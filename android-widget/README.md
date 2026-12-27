@@ -27,3 +27,5 @@ METEORA_WIDGET_SIGNING=/caminho/assinatura.properties ./gradlew assembleRelease
 ## Como atualiza
 
 `RefreshJob` roda a cada 15 minutos (o mínimo do Android): redesenha com a previsão guardada (sete dias, a partir de hoje) e, quando há internet, busca a nova e a leitura atual (`/api/leituras/ultima`, a mesma do site). Cada busca consulta `/api/estacao`, o que também mantém a cidade na coleta do site.
+
+O celular pode suspender os trabalhos de um app que ninguém abre (o Samsung faz isso depois de uns três dias). Por isso há duas reservas: `updatePeriodMillis` de 30 minutos, disparado pelo próprio Android e atendido sem o agendador, e os botões de bateria na tela do app (`BatteryLimits`). Uma busca que falha não pede nova tentativa ao agendador, que a adiaria por horas; o próximo ciclo tenta de novo.

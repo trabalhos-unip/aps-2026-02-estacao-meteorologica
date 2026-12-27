@@ -7,6 +7,9 @@
     <!-- a atualização periódica volta sozinha depois de reiniciar o celular -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- para pedir, na tela do app, que o celular não suspenda a atualização -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

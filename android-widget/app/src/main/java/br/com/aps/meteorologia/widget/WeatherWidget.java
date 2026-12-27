@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.SizeF;
 import android.widget.RemoteViews;
 import java.time.Instant;
@@ -18,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Base dos widgets na tela inicial: monta a imagem de cada tamanho e o que acontece no toque. */
 abstract class WeatherWidget extends AppWidgetProvider {
@@ -25,6 +28,7 @@ abstract class WeatherWidget extends AppWidgetProvider {
     static final String ACTION_RETRY = "br.com.aps.meteorologia.widget.RETRY";
     /** O Android limita a memória das imagens de um widget. */
     private static final int MAX_SIZES = 4;
+    private static final long HOLD_MS = 8_000;
 
     abstract Kind kind();
 
@@ -35,6 +39,8 @@ abstract class WeatherWidget extends AppWidgetProvider {
         if (ACTION_RETRY.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             if (!anyPlaced(context)) return;
             redraw(context);
+            // zera também uma espera longa que a versão anterior tenha deixado
+            RefreshJob.stop(context);
             RefreshJob.start(context);
         }
     }
@@ -43,6 +49,24 @@ abstract class WeatherWidget extends AppWidgetProvider {
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) manager.updateAppWidget(id, build(context, kind(), manager.getAppWidgetOptions(id), Instant.now()));
         RefreshJob.start(context);
+        // nem sempre há resultado a segurar: fora de um aviso do Android, ele é nulo
+        PendingResult result = goAsync();
+        if (result != null) fetchNow(context.getApplicationContext(), result);
+    }
+
+    /** Busca sem depender do agendador, que o celular pode estar segurando para poupar bateria. */
+    private static void fetchNow(Context context, PendingResult result) {
+        AtomicBoolean open = new AtomicBoolean(true);
+        Runnable finish = () -> {
+            if (open.getAndSet(false)) result.finish();
+        };
+        // o Android fecha o app que segura o aviso por mais de 10 segundos
+        new Handler(Looper.getMainLooper()).postDelayed(finish, HOLD_MS);
+        new Thread(() -> {
+            RefreshJob.fetchIfOld(context, new MeteoraApi(MeteoraApi.SITE), Instant.now());
+            redraw(context);
+            finish.run();
+        }).start();
     }
 
     @Override

@@ -129,6 +129,77 @@ public class WidgetTest {
         assertEquals(FORECAST, store.forecast());
     }
 
+    /** Pedir nova tentativa faria o Android adiar a busca cada vez mais, por horas. */
+    @Test
+    public void aFailedFetchDoesNotAskForADelayedRetry() {
+        RefreshJob job = Robolectric.setupService(RefreshJob.class);
+        assertFalse(job.onStopJob(null));
+    }
+
+    @Test
+    public void aNewVersionStartsTheScheduleFromScratch() {
+        store.save(CITY, FORECAST);
+        shadowOf(AppWidgetManager.getInstance(app)).createWidget(MeteoraWidget.class, R.layout.widget);
+        JobScheduler scheduler = app.getSystemService(JobScheduler.class);
+        scheduler.schedule(new JobInfo.Builder(RefreshJob.FETCH, new android.content.ComponentName(app, RefreshJob.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setMinimumLatency(5 * 60 * 60 * 1000L).build());
+        new MeteoraWidget().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        assertEquals(0, scheduler.getPendingJob(RefreshJob.FETCH).getMinLatencyMillis());
+        assertNotNull(scheduler.getPendingJob(RefreshJob.TICK));
+    }
+
+    /** O Android avisa cada widget a cada 30 minutos, mesmo com os trabalhos do app suspensos. */
+    @Test
+    public void everyWidgetIsAlsoUpdatedByTheSystem() throws Exception {
+        for (Kind kind : Kind.values()) {
+            android.content.pm.ActivityInfo info = app.getPackageManager().getReceiverInfo(
+                    new android.content.ComponentName(app, kind.provider), android.content.pm.PackageManager.GET_META_DATA);
+            android.content.res.XmlResourceParser xml = info.loadXmlMetaData(app.getPackageManager(), AppWidgetManager.META_DATA_APPWIDGET_PROVIDER);
+            while (xml.next() != org.xmlpull.v1.XmlPullParser.START_TAG) { }
+            assertEquals(30 * 60 * 1000, xml.getAttributeIntValue("http://schemas.android.com/apk/res/android", "updatePeriodMillis", 0));
+        }
+    }
+
+    @Test
+    public void severalWidgetsShareOneFetch() throws IOException {
+        try (okhttp3.mockwebserver.MockWebServer server = new okhttp3.mockwebserver.MockWebServer()) {
+            server.start();
+            MeteoraApi api = new MeteoraApi("http://" + server.getHostName() + ":" + server.getPort());
+            store.save(CITY, FORECAST);
+            RefreshJob.fetchIfOld(app, api, FORECAST.updatedAt().plusSeconds(300));
+            assertEquals(0, server.getRequestCount());
+            server.enqueue(new okhttp3.mockwebserver.MockResponse().setResponseCode(500));
+            RefreshJob.fetchIfOld(app, api, FORECAST.updatedAt().plusSeconds(1200));
+            assertEquals(1, server.getRequestCount());
+            assertEquals(FORECAST, store.forecast());
+        }
+    }
+
+    @Test
+    public void offersToLiftTheBatteryLimitUntilItIsAllowed() {
+        store.save(CITY, FORECAST);
+        CityActivity screen = Robolectric.buildActivity(CityActivity.class).setup().get();
+        View battery = screen.findViewById(R.id.battery);
+        assertEquals(View.VISIBLE, battery.getVisibility());
+        battery.performClick();
+        assertEquals(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, shadowOf(screen).getNextStartedActivity().getAction());
+        shadowOf(app.getSystemService(android.os.PowerManager.class)).setIgnoringBatteryOptimizations(app.getPackageName(), true);
+        screen = Robolectric.buildActivity(CityActivity.class).setup().get();
+        assertEquals(View.GONE, screen.findViewById(R.id.battery).getVisibility());
+    }
+
+    @Test
+    public void onSamsungAlsoOpensTheNeverSleepingList() {
+        store.save(CITY, FORECAST);
+        shadowOf(app.getSystemService(android.os.PowerManager.class)).setIgnoringBatteryOptimizations(app.getPackageName(), true);
+        org.robolectric.shadows.ShadowBuild.setManufacturer("samsung");
+        CityActivity screen = Robolectric.buildActivity(CityActivity.class).setup().get();
+        assertEquals(BatteryLimits.Step.SAMSUNG_LIST, BatteryLimits.next(app));
+        screen.findViewById(R.id.battery).performClick();
+        assertEquals("com.samsung.android.lool", shadowOf(screen).getNextStartedActivity().getPackage());
+        assertEquals(BatteryLimits.Step.DONE, BatteryLimits.next(app));
+    }
+
     @Test
     public void backWithoutACityCancelsTheNewWidget() {
         Intent configure = new Intent(app, CityActivity.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7);
