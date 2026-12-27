@@ -1,6 +1,6 @@
 # Widget do Meteora para Android
 
-App pequeno, sem dependências em execução, com quatro widgets da cidade escolhida: Medidas (temperatura, umidade, chuva e vento), Atividades (o que dá para fazer e em que horário), Lua (fase da noite) e Hoje e amanhã (quanto esquenta ou esfria). Projeto Gradle separado do Maven do site; usa só a API pública.
+App pequeno, sem dependências em execução, com seis widgets da cidade escolhida: Medidas (temperatura, umidade, chuva e vento), Próximos 7 dias (mínima, máxima e céu), Atividades (o que dá para fazer e em que horário), Vai chover? (guarda-chuva e hora da chuva), Lua (fase da noite) e Hoje e amanhã (quanto esquenta ou esfria). Projeto Gradle separado do Maven do site; usa só a API pública.
 
 ## Compilar
 
@@ -26,4 +26,4 @@ METEORA_WIDGET_SIGNING=/caminho/assinatura.properties ./gradlew assembleRelease
 
 ## Como atualiza
 
-`RefreshJob` roda a cada 15 minutos (o mínimo do Android): redesenha com a previsão guardada (de hoje até daqui a dois dias) e, quando há internet, busca a nova e a leitura atual (`/api/leituras/ultima`, a mesma do site). Cada busca consulta `/api/estacao`, o que também mantém a cidade na coleta do site.
+`RefreshJob` roda a cada 15 minutos (o mínimo do Android): redesenha com a previsão guardada (sete dias, a partir de hoje) e, quando há internet, busca a nova e a leitura atual (`/api/leituras/ultima`, a mesma do site). Cada busca consulta `/api/estacao`, o que também mantém a cidade na coleta do site.

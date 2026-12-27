@@ -16,6 +16,12 @@ final class MoonDisc {
 
     private MoonDisc() {}
 
+    /** A lua com a fase da noite, no céu de uma cena; acompanha o corte da imagem. */
+    static void inScene(Card card, Moon moon, float x, float y) {
+        float scale = Math.max(card.bounds.width() / Card.WIDE, card.bounds.height() / Card.HEIGHT);
+        draw(card, moon, card.bounds.centerX() + (x - Card.WIDE / 2) * scale, card.bounds.centerY() + (y - Card.HEIGHT / 2) * scale, 10 * scale, false);
+    }
+
     static void draw(Card card, Moon moon, float x, float y, float radius, boolean day) {
         Canvas canvas = card.canvas;
         Paint layer = new Paint();

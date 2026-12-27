@@ -24,7 +24,7 @@ final class ActivityPainter implements Painter {
 
         Card card = new Card(context, widthDp, heightDp, true);
         card.photo(scene(suggestion));
-        if (suggestion.activity() != null && suggestion.scene().isNight() && !suggestion.scene().isOvercast()) moon(card, Moon.at(moment.now()));
+        if (suggestion.activity() != null && suggestion.scene().isNight() && !suggestion.scene().isOvercast()) MoonDisc.inScene(card, Moon.at(moment.now()), 172, 19);
         int shade = suggestion.scene().isNight() ? 0x0A1838 : 0x0D3A7D;
         // claro o bastante para ver a cena e escuro o bastante para o texto branco
         card.gradient(1, 0, new int[] {0xFF000000 | shade, 0xF7000000 | shade, 0xE6000000 | shade, shade}, new float[] {0, .1f, .33f, .5f});
@@ -33,14 +33,6 @@ final class ActivityPainter implements Painter {
         card.text(lines[1], 20, 95, 19, card.semibold, WHITE, Paint.Align.LEFT, 150);
         card.text(hours, 20, 138, 15, card.semibold, HOURS, Paint.Align.LEFT, 150);
         return new Art(card.bitmap, context.getString(R.string.activity_talkback, moment.city().name(), when, lines[0], lines[1], hours));
-    }
-
-    /** A lua com a fase da noite, no céu da cena; acompanha o corte da imagem. */
-    private static void moon(Card card, Moon moon) {
-        float scale = Math.max(card.bounds.width() / Card.WIDE, card.bounds.height() / Card.HEIGHT);
-        float x = card.bounds.centerX() + (172 - Card.WIDE / 2) * scale;
-        float y = card.bounds.centerY() + (19 - Card.HEIGHT / 2) * scale;
-        MoonDisc.draw(card, moon, x, y, 10 * scale, false);
     }
 
     private String hours(Suggestion suggestion) {

@@ -78,6 +78,12 @@ final class Card {
         canvas.drawRoundRect(bounds, radius, radius, paint);
     }
 
+    void clip() {
+        Path card = new Path();
+        card.addRoundRect(bounds, radius, radius, Path.Direction.CW);
+        canvas.clipPath(card);
+    }
+
     /** Degradê relativo à caixa do cartão, como no SVG: de (0, 0) até (x, y), onde 1 é o lado inteiro. */
     void gradient(float x, float y, int[] colors, float[] stops) {
         LinearGradient gradient = new LinearGradient(0, 0, x, y, colors, stops, Shader.TileMode.CLAMP);

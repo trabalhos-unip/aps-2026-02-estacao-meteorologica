@@ -61,7 +61,7 @@ public class MeteoraApiTest {
     public void asksForTodayAndTheNextDaysInTheCityClockAndRegistersUse() throws IOException {
         assertEquals(25.0, api.forecast(CITY, NOW).at(NOW).temperature(), 0);
         assertEquals("GET /api/estacao?cidade=S%C3%A3o+Paulo&estado=SP", requests.get(0));
-        assertEquals("GET /api/resumos-horarios/previsoes?inicio=2026-12-24T00:00:00&fim=2026-12-27T00:00:00&cidade=S%C3%A3o+Paulo&estado=SP", requests.get(1));
+        assertEquals("GET /api/resumos-horarios/previsoes?inicio=2026-12-24T00:00:00&fim=2026-12-31T00:00:00&cidade=S%C3%A3o+Paulo&estado=SP", requests.get(1));
     }
 
     @Test

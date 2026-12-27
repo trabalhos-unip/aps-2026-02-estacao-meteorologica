@@ -6,7 +6,9 @@ import java.util.function.Function;
 /** Os widgets que o app oferece, na ordem em que aparecem na tela dele. */
 enum Kind {
     GAUGES(MeteoraWidget.class, R.string.kind_gauges, GaugesPainter::new),
+    WEEK(WeekWidget.class, R.string.kind_week, WeekPainter::new),
     ACTIVITY(ActivityWidget.class, R.string.kind_activity, ActivityPainter::new),
+    RAIN(RainWidget.class, R.string.kind_rain, RainPainter::new),
     MOON(MoonWidget.class, R.string.kind_moon, MoonPainter::new),
     TOMORROW(TomorrowWidget.class, R.string.kind_tomorrow, TomorrowPainter::new);
 

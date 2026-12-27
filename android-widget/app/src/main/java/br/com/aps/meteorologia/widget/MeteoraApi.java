@@ -28,7 +28,9 @@ final class MeteoraApi {
     private static final int TIMEOUT_MS = 15_000;
     private static final int MAX_BYTES = 1_000_000;
     /** Dias guardados, para a hora certa continuar aparecendo sem internet. */
-    private static final int DAYS_AHEAD = 3;
+    private static final int DAYS_AHEAD = 7;
+    /** O que os widgets usam de cada hora; o resto só ocuparia espaço no aparelho. */
+    private static final String[] FIELDS = {"dataHora", "temperatura", "umidadeRelativa", "probabilidadeChuva", "velocidadeVento", "codigoClima"};
 
     private final String base;
 
@@ -71,11 +73,17 @@ final class MeteoraApi {
             JSONArray all = new JSONArray(request("GET", period("historico", from, to, city), null));
             JSONArray ahead = new JSONArray(hours);
             for (int i = 0; i < ahead.length(); i++) all.put(ahead.get(i));
-            return all.toString();
+            return slim(all);
         } catch (IOException e) {
             // sem histórico, só a curva de hoje fica incompleta
-            return hours;
+            return slim(new JSONArray(hours));
         }
+    }
+
+    private static String slim(JSONArray hours) throws JSONException {
+        JSONArray slim = new JSONArray();
+        for (int i = 0; i < hours.length(); i++) slim.put(new JSONObject(hours.getJSONObject(i), FIELDS));
+        return slim.toString();
     }
 
     private static String period(String kind, LocalDateTime from, LocalDateTime to, City city) throws IOException {

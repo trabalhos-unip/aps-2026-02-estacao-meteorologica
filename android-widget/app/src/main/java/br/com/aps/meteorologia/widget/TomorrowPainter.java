@@ -35,10 +35,8 @@ final class TomorrowPainter implements Painter {
         Sky.Palette palette = Sky.of(moment.reading()).palette();
         Colors colors = Colors.of(palette);
         Card card = new Card(context, widthDp, heightDp, true);
-        boolean dark = palette != Sky.Palette.SUN && palette != Sky.Palette.OVERCAST;
-        // azul claro de dia, para o amarelo ficar só para quando esquenta
-        if (dark) colors.background(card, palette);
-        else card.gradient(.6f, 1, new int[] {0xFFF6F9FE, 0xFFCFE0F6}, null);
+        boolean dark = colors.dark;
+        colors.coolBackground(card, palette);
 
         String title = title(tomorrow.difference());
         String sky = sky(tomorrow);
@@ -55,8 +53,8 @@ final class TomorrowPainter implements Painter {
         Paint dotted = Card.line(colors.ink, 2);
         dotted.setAlpha(191);
         dotted.setPathEffect(new DashPathEffect(new float[] {1, 5}, 0));
-        card.canvas.drawPath(smooth(new Path(), now, true), dotted);
-        card.canvas.drawPath(smooth(new Path(), then, true), Card.line(accent, 4));
+        card.canvas.drawPath(Curve.of(now), dotted);
+        card.canvas.drawPath(Curve.of(then), Card.line(accent, 4));
 
         peak(card, colors, today, low, high, R.string.day_today, 0xFFFFFFFF, colors.ink, cooler);
         peak(card, colors, next, low, high, R.string.day_tomorrow, accent, 0xFFFFFFFF, !cooler);
@@ -87,27 +85,12 @@ final class TomorrowPainter implements Painter {
         }
         if (back.size() < 2) return;
         Collections.reverse(back);
-        Path path = smooth(new Path(), now, true);
+        Path path = Curve.of(now);
         path.lineTo(back.get(0).x, back.get(0).y);
-        smooth(path, back, false).close();
+        Curve.follow(path, back).close();
         Paint paint = Card.paint(color);
         paint.setAlpha(Math.round(opacity * 255));
         card.canvas.drawPath(path, paint);
-    }
-
-    /** Curva suave que passa por todos os pontos. */
-    private static Path smooth(Path path, List<PointF> points, boolean start) {
-        if (points.isEmpty()) return path;
-        if (start) path.moveTo(points.get(0).x, points.get(0).y);
-        for (int i = 0; i + 1 < points.size(); i++) {
-            PointF before = points.get(Math.max(i - 1, 0));
-            PointF from = points.get(i);
-            PointF to = points.get(i + 1);
-            PointF after = points.get(Math.min(i + 2, points.size() - 1));
-            path.cubicTo(from.x + (to.x - before.x) / 6, from.y + (to.y - before.y) / 6,
-                    to.x - (after.x - from.x) / 6, to.y - (after.y - from.y) / 6, to.x, to.y);
-        }
-        return path;
     }
 
     private static List<PointF> points(Reading[] day, double low, double high) {

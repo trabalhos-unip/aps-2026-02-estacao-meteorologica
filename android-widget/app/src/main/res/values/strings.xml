@@ -92,4 +92,61 @@
     <string name="day_today">Hoje %1$d°</string>
     <string name="day_tomorrow">Amanhã %1$d°</string>
     <string name="tomorrow_talkback">%1$s. %2$s. %3$s.</string>
+
+    <string name="kind_week">Próximos 7 dias</string>
+    <string name="kind_rain">Vai chover?</string>
+    <string name="week_description">Mínima, máxima e chuva de cada dia da semana</string>
+    <string name="rain_description">Se precisa de guarda-chuva e a que horas chove</string>
+
+    <string name="today">Hoje</string>
+    <string name="this_night">Esta noite</string>
+    <string name="on_today">hoje</string>
+    <string name="on_tomorrow">amanhã</string>
+    <string-array name="days_short">
+        <item>Seg</item>
+        <item>Ter</item>
+        <item>Qua</item>
+        <item>Qui</item>
+        <item>Sex</item>
+        <item>Sáb</item>
+        <item>Dom</item>
+    </string-array>
+    <string-array name="days_long">
+        <item>segunda</item>
+        <item>terça</item>
+        <item>quarta</item>
+        <item>quinta</item>
+        <item>sexta</item>
+        <item>sábado</item>
+        <item>domingo</item>
+    </string-array>
+    <string name="week_sun">sol</string>
+    <string name="week_sun_and_clouds">sol entre nuvens</string>
+    <string name="week_cloudy">nublado</string>
+    <string name="week_rain">chuva</string>
+    <string name="week_day">%1$s, de %2$d° a %3$d°, %4$s.</string>
+    <string name="week_talkback">%1$s, próximos dias.</string>
+
+    <string-array name="rain_take">
+        <item>Leve o</item>
+        <item>guarda-chuva</item>
+    </string-array>
+    <string-array name="rain_leave">
+        <item>Saia sem</item>
+        <item>guarda-chuva</item>
+    </string-array>
+    <string-array name="rain_wait">
+        <item>Espere a</item>
+        <item>chuva passar</item>
+    </string-array>
+    <string name="rain_storm">Trovoada agora</string>
+    <string name="rain_now">Chovendo agora</string>
+    <string name="rain_chance">Agora, %1$d%% de chance</string>
+    <string name="rain_starts">chove às %1$dh</string>
+    <string name="rain_starts_on">chove %1$s às %2$dh</string>
+    <string name="rain_stops">para às %1$dh</string>
+    <string name="rain_stops_on">para %1$s às %2$dh</string>
+    <string name="rain_no_end">sem hora para parar</string>
+    <string name="rain_none">sem chuva na semana</string>
+    <string name="rain_talkback">%1$s. %2$s: %3$s %4$s, %5$s.</string>
 </resources>

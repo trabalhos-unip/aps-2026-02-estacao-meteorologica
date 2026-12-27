@@ -42,19 +42,25 @@ record Forecast(String hours, String zone, String live, Instant updatedAt) {
 
     /** As 24 horas de um dia, com nulo nas que não vieram. */
     Reading[] day(LocalDate date) {
-        Reading[] day = new Reading[24];
+        return days(date, 1)[0];
+    }
+
+    /** O mesmo para vários dias seguidos, lendo o que está guardado uma vez só. */
+    Reading[][] days(LocalDate first, int count) {
+        Reading[][] days = new Reading[count][24];
         try {
             JSONArray items = new JSONArray(hours);
             for (int i = 0; i < items.length(); i++) {
                 JSONObject item = items.getJSONObject(i);
                 LocalDateTime time = LocalDateTime.parse(item.getString("dataHora"));
-                if (!time.toLocalDate().equals(date) || item.isNull("temperatura")) continue;
-                day[time.getHour()] = reading(time.getHour(), item, item);
+                long day = ChronoUnit.DAYS.between(first, time.toLocalDate());
+                if (day < 0 || day >= count || item.isNull("temperatura")) continue;
+                days[(int) day][time.getHour()] = reading(time.getHour(), item, item);
             }
         } catch (JSONException | DateTimeException e) {
-            return new Reading[24];
+            return new Reading[count][24];
         }
-        return day;
+        return days;
     }
 
     private static Reading reading(int clock, JSONObject source, JSONObject hour) throws JSONException {

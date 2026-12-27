@@ -171,6 +171,8 @@ public class WidgetTest {
     public void everyWidgetSpeaksWhatItShows() {
         store.save(CITY, new Forecast(week(13), "America/Sao_Paulo", null, NOW));
         assertEquals("Sorocaba. Boa hora agora: Pedalar no parque, até as 22h.", art(inflate(Kind.ACTIVITY, NOW, WIDE)).getContentDescription());
+        assertEquals("Sorocaba. Hoje: Saia sem guarda-chuva, chove amanhã às 13h.", art(inflate(Kind.RAIN, NOW, WIDE)).getContentDescription());
+        assertEquals("Sorocaba, próximos dias. Hoje, de 14° a 26°, sol. Sex, de 10° a 22°, chuva. Sáb, de 6° a 18°, sol.", art(inflate(Kind.WEEK, NOW, WIDE)).getContentDescription());
         assertEquals("Sorocaba. Hoje à noite: Lua cheia, 99% iluminada. Céu limpo, 20°.", art(inflate(Kind.MOON, NOW, WIDE)).getContentDescription());
         assertEquals("Sorocaba. Amanhã, 4° mais frio. Chuva a partir das 13h.", art(inflate(Kind.TOMORROW, NOW, WIDE)).getContentDescription());
     }
@@ -178,7 +180,7 @@ public class WidgetTest {
     @Test
     public void aWidgetWithoutEnoughHoursAsksToTryAgain() {
         store.save(CITY, FORECAST);
-        for (Kind kind : List.of(Kind.MOON, Kind.TOMORROW)) {
+        for (Kind kind : List.of(Kind.WEEK, Kind.MOON, Kind.TOMORROW)) {
             assertEquals("Sem dados. Toque para tentar de novo", art(inflate(kind, NOW, WIDE)).getContentDescription());
         }
     }
@@ -200,7 +202,7 @@ public class WidgetTest {
             Moment moment = moment((City) state[1], hours, "2026-12-24T" + state[2]);
             for (float[] size : sizes) paint(Kind.GAUGES, moment, size, (String) state[0]);
         }
-        for (Kind kind : List.of(Kind.ACTIVITY, Kind.MOON, Kind.TOMORROW)) {
+        for (Kind kind : List.of(Kind.ACTIVITY, Kind.MOON, Kind.TOMORROW, Kind.RAIN)) {
             for (String clock : new String[] {"07:00", "13:00", "14:00", "15:00", "16:00", "21:00"}) {
                 for (int rain : new int[] {13, 30}) {
                     paint(kind, moment(CITY, week(rain), "2026-12-24T" + clock), sizes[0], clock.substring(0, 2) + (rain == 13 ? "" : "-seco"));
@@ -208,8 +210,15 @@ public class WidgetTest {
             }
             for (float[] size : new float[][] {{313, 170}, {372, 210}, {300, 110}, {240, 190}}) paint(kind, moment(CITY, week(13), "2026-12-24T13:00"), size, "13");
         }
+        for (String[] state : new String[][] {{"sol", "13", "5,0"}, {"chuva", "16", "85,63"}, {"noite", "21", "0,0"}}) {
+            Moment moment = moment(CITY, exampleWeek(state[1], state[2]), "2026-12-24T" + state[1] + ":00");
+            for (float[] size : new float[][] {{342, 164}, {372, 210}, {300, 110}, {240, 190}}) paint(Kind.WEEK, moment, size, state[0]);
+            paint(Kind.RAIN, moment, sizes[0], state[0]);
+        }
+        paint(Kind.RAIN, moment(CITY, exampleWeek("21", "85,63"), "2026-12-24T21:00"), sizes[0], "chuva-noite");
         String storm = week(0).replace("\"codigoClima\":0", "\"codigoClima\":95");
         paint(Kind.ACTIVITY, moment(CITY, storm, "2026-12-24T13:00"), sizes[0], "temporal");
+        paint(Kind.RAIN, moment(CITY, storm, "2026-12-24T13:00"), sizes[0], "temporal");
         paint(Kind.MOON, moment(CITY, storm, "2026-12-24T21:00"), sizes[0], "temporal");
         paint(Kind.TOMORROW, moment(CITY, storm, "2026-12-24T13:00"), sizes[0], "temporal");
         for (String date : new String[] {"14", "17", "21", "27", "30"}) {
@@ -230,6 +239,21 @@ public class WidgetTest {
         Instant now = java.time.LocalDateTime.parse(clock).atZone(java.time.ZoneId.of("America/Sao_Paulo")).toInstant();
         Forecast forecast = new Forecast(hours, "America/Sao_Paulo", null, now);
         return new Moment(city, forecast, forecast.at(now), now);
+    }
+
+    /** A semana de exemplo do desenho aprovado; a hora de agora recebe a chance e o código pedidos. */
+    private static String exampleWeek(String clock, String now) {
+        int[][] days = {{23, 35, 1}, {21, 29, 63}, {19, 26, 63}, {18, 27, 2}, {18, 30, 1}, {20, 32, 1}, {21, 33, 3}};
+        List<String> hours = new ArrayList<>();
+        for (int day = 0; day < days.length; day++) {
+            for (int hour = 0; hour < 24; hour++) {
+                double temperature = hour == 15 ? days[day][1] : hour == 5 ? days[day][0] : (days[day][0] + days[day][1]) / 2.0;
+                boolean rain = days[day][2] == 63 && hour >= 14 && hour < 19;
+                String sky = day == 0 && hour == Integer.parseInt(clock) ? now : rain ? "80,63" : "0," + (days[day][2] == 63 ? 2 : days[day][2]);
+                hours.add(hour(String.format("2026-12-%dT%02d:00", 24 + day, hour), temperature + ",60," + sky.split(",")[0] + ",10," + sky.split(",")[1]));
+            }
+        }
+        return "[" + String.join(",", hours) + "]";
     }
 
     /** Hoje de 14° a 26° com sol; amanhã 4° mais frio, com chuva a partir da hora pedida. */

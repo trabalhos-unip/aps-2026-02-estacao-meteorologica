@@ -41,7 +41,8 @@ record Tomorrow(int difference, Outlook sky, int hour) {
         return warmest;
     }
 
-    private static Outlook daylight(Reading[] day) {
+    /** Céu das horas claras do dia, sem olhar a chuva. */
+    static Outlook daylight(Reading[] day) {
         int clear = 0;
         int overcast = 0;
         int known = 0;
